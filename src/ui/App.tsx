@@ -1,11 +1,19 @@
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import type { Review } from "../shared/review";
+import {
+  type BoxId,
+  type BoxReview,
+  boxReview,
+  type Session,
+  type StepReviews,
+  withBoxReview,
+} from "../shared/session";
 import { type TabItem, Tabs } from "./components/Tabs";
 import { loadReview, reviewFiles } from "./data";
 import { DiffPage } from "./diff/DiffPage";
 import { assignLabelTones } from "./labels";
 import { OverviewPage } from "./overview/OverviewPage";
-import type { StepReviews } from "./tour/stepReview";
+import { loadSession, type SaveState, useSessionSaver } from "./session";
 import { TourPage } from "./tour/TourPage";
 
 type TabId = "overview" | "tour" | "diff";
@@ -18,7 +26,7 @@ const TABS: readonly TabItem<TabId>[] = [
 
 type Loaded =
   | { state: "loading" }
-  | { state: "ready"; review: Review }
+  | { state: "ready"; review: Review; session: Session | undefined }
   | { state: "error"; message: string };
 
 /** Loads the review, then shows it. */
@@ -26,8 +34,8 @@ export function App() {
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
 
   useEffect(() => {
-    loadReview().then(
-      (review) => setLoaded({ state: "ready", review }),
+    Promise.all([loadReview(), loadSession()]).then(
+      ([review, session]) => setLoaded({ state: "ready", review, session }),
       (error: unknown) =>
         setLoaded({
           state: "error",
@@ -36,7 +44,8 @@ export function App() {
     );
   }, []);
 
-  if (loaded.state === "ready") return <ReviewApp review={loaded.review} />;
+  if (loaded.state === "ready")
+    return <ReviewApp review={loaded.review} session={loaded.session} />;
   return (
     <main className="mx-auto grid min-h-screen max-w-xl place-items-center px-6">
       {loaded.state === "loading" ? (
@@ -55,16 +64,39 @@ export function App() {
   );
 }
 
-function ReviewApp({ review }: { review: Review }) {
+interface ReviewAppProps {
+  review: Review;
+  /** The saved session; undefined for the dev sample, which saves nothing. */
+  session: Session | undefined;
+}
+
+function ReviewApp({ review, session }: ReviewAppProps) {
   const files = useMemo(() => reviewFiles(review), [review]);
   const tones = useMemo(() => assignLabelTones(review.labels), [review]);
   const [tab, setTab] = useState<TabId>("overview");
-  const [stepId, setStepId] = useState<string | undefined>(review.steps[0]?.id);
-  // The reviewer's approvals and comments. Only in the page until the local server saves them.
-  const [reviews, setReviews] = useState<StepReviews>({});
+  const [stepId, setStepId] = useState<string | undefined>(() => {
+    const saved = session?.position?.stepId;
+    return review.steps.some((step) => step.id === saved) ? saved : review.steps[0]?.id;
+  });
+  // The reviewer's approvals and comments, saved to the server as they change.
+  const [reviews, setReviews] = useState<StepReviews>(session?.steps ?? {});
+  const saver = useSessionSaver();
+
+  const changeBox = (step: string, box: BoxId, value: BoxReview) => {
+    const before = boxReview(reviews, step, box);
+    setReviews((current) => withBoxReview(current, step, box, value));
+    const path = `/api/session/steps/${encodeURIComponent(step)}/${box}`;
+    // Typing is saved when it pauses; approvals at once.
+    saver.save(`box:${step}:${box}`, path, value, value.comment !== before.comment ? 400 : 0);
+  };
+
+  const changeStep = (id: string) => {
+    setStepId(id);
+    saver.save("position", "/api/session/position", { stepId: id }, 300);
+  };
 
   const openStep = (id: string) => {
-    setStepId(id);
+    changeStep(id);
     setTab("tour");
   };
 
@@ -87,6 +119,7 @@ function ReviewApp({ review }: { review: Review }) {
           className={`mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-4 sm:px-10 ${width}`}
         >
           <Tabs items={TABS} active={tab} onChange={setTab} />
+          <SaveNote state={saver.state} />
           <p className="font-mono text-caption text-ink-muted">
             <span className="text-ink-soft">{review.change.branch}</span>
             <span aria-hidden="true"> → </span>
@@ -113,16 +146,35 @@ function ReviewApp({ review }: { review: Review }) {
               files={files}
               tones={tones}
               stepId={stepId}
-              onStepChange={setStepId}
+              onStepChange={changeStep}
               onFinish={() => setTab("overview")}
               reviews={reviews}
-              onReviewsChange={setReviews}
+              onBoxReview={changeBox}
             />
           )}
           {tab === "diff" && <DiffPage files={files} />}
         </main>
       </div>
     </>
+  );
+}
+
+const SAVE_TEXT: Record<SaveState, string> = {
+  idle: "",
+  saving: "Saving…",
+  saved: "Saved",
+  error: "Not saved, retrying…",
+};
+
+/** A quiet note in the header about saving the reviewer's work. */
+function SaveNote({ state }: { state: SaveState }) {
+  return (
+    <p
+      role="status"
+      className={`mr-auto font-mono text-caption ${state === "error" ? "text-accent-ember" : "text-ink-faint"}`}
+    >
+      {SAVE_TEXT[state]}
+    </p>
   );
 }
 

@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type BoxId, type BoxReview, isOpenPoint } from "../../shared/session";
 import { Checkmark } from "../components/Checkmark";
-import { type BoxId, type BoxReview, isOpenPoint } from "./stepReview";
 
 interface ReviewSectionProps {
   box: BoxId;

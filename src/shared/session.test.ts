@@ -5,7 +5,7 @@ import {
   openPointsText,
   type StepReviews,
   stepStatus,
-} from "./stepReview";
+} from "./session";
 
 const approved: BoxReview = { checked: true, comment: "" };
 const openPoint: BoxReview = { checked: false, comment: "Please add a test." };

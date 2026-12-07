@@ -1,10 +1,10 @@
 import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import type { Anchor, Step, TestCoverage } from "../../shared/review";
+import { type BoxId, type BoxReview, openPointsText, type StepStatus } from "../../shared/session";
 import { splitPath } from "../code/FileHeader";
 import { LabelChip } from "../components/LabelChip";
 import type { LabelToneMap } from "../labels";
 import { ReviewSection } from "./ReviewSection";
-import { type BoxId, type BoxReview, openPointsText, type StepStatus } from "./stepReview";
 
 interface StepDetailsProps {
   step: Step;

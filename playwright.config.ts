@@ -40,15 +40,19 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      // Builds the UI and vr, then runs the server in the foreground. Its
-      // server.json goes to dist/e2e/, out of the way of a real review.
+      // Builds the UI and vr, then runs the server in the foreground on a
+      // fresh copy of the sample review in dist/e2e/ (its session.json and
+      // server.json land there too). Never reused, so every run starts clean.
       command: [
         "npx vite build --logLevel warn",
         "node scripts/build-server.mjs",
-        `node dist/vr.mjs serve --foreground --root dist/e2e --review e2e/fixtures/sample-review.json --port ${serverPort} --token ${E2E_TOKEN}`,
+        "rm -rf dist/e2e",
+        "mkdir -p dist/e2e/review",
+        "cp e2e/fixtures/sample-review.json dist/e2e/review/review.json",
+        `node dist/vr.mjs serve --foreground --root dist/e2e --review dist/e2e/review/review.json --port ${serverPort} --token ${E2E_TOKEN}`,
       ].join(" && "),
       url: `http://127.0.0.1:${serverPort}`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 120_000,
     },
   ],

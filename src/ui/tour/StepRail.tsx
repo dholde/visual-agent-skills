@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 import type { Step } from "../../shared/review";
+import { openPointsText, type StepState, type StepStatus } from "../../shared/session";
 import { Checkmark } from "../components/Checkmark";
 import { LabelChip } from "../components/LabelChip";
 import { type LabelToneMap, stepDot } from "../labels";
-import { openPointsText, type StepState, type StepStatus } from "./stepReview";
 
 interface StepRailProps {
   steps: readonly Step[];

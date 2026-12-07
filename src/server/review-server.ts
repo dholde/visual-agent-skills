@@ -1,7 +1,11 @@
 import { randomBytes } from "node:crypto";
+import { dirname, join } from "node:path";
+import type { z } from "zod";
 import { ReviewSchema } from "../shared/review";
-import { FileError, readJsonFile } from "./files";
-import { createServer, HttpError, listen, type Route } from "./http";
+import { BoxIdSchema, BoxReviewSchema, PositionSchema, withBoxReview } from "../shared/session";
+import { FileError, formatIssues, readJsonFile } from "./files";
+import { createServer, HttpError, listen, type Route, readJson } from "./http";
+import { SessionStore } from "./session-store";
 import { removeServerInfo, writeServerInfo } from "./state";
 
 /**
@@ -39,6 +43,28 @@ export interface ReviewServer {
 
 export const DEFAULT_IDLE_MS = 4 * 60 * 60 * 1000;
 
+/** The session file belongs next to its review: `.visual-review/<branch>/session.json`. */
+export function sessionFileFor(review: string): string {
+  return join(dirname(review), "session.json");
+}
+
+function parse<T extends z.ZodType>(schema: T, data: unknown): z.infer<T> {
+  const result = schema.safeParse(data);
+  if (!result.success) throw new HttpError(400, `Invalid request:\n${formatIssues(result.error)}`);
+  return result.data;
+}
+
+async function loadReview(path: string) {
+  try {
+    const review = await readJsonFile(path, ReviewSchema);
+    if (!review) throw new HttpError(404, `The review file ${path} is gone.`);
+    return review;
+  } catch (error) {
+    if (error instanceof FileError) throw new HttpError(500, error.message);
+    throw error;
+  }
+}
+
 export async function startReviewServer(options: ReviewServerOptions): Promise<ReviewServer> {
   const token = options.token ?? randomBytes(32).toString("base64url");
   const idleMs = options.idleMs ?? DEFAULT_IDLE_MS;
@@ -49,20 +75,37 @@ export async function startReviewServer(options: ReviewServerOptions): Promise<R
     markClosed = resolve;
   });
 
+  const initialReview = await readJsonFile(options.review, ReviewSchema);
+  if (!initialReview) throw new FileError(`There is no review file at ${options.review}.`);
+  const session = await SessionStore.open(
+    sessionFileFor(options.review),
+    initialReview.change.fingerprint,
+  );
+
   const routes: Route[] = [
     { method: "GET", path: "/api/health", handler: () => ({ ok: true }) },
     {
       method: "GET",
       path: "/api/review",
-      handler: async () => {
-        try {
-          const review = await readJsonFile(options.review, ReviewSchema);
-          if (!review) throw new HttpError(404, `The review file ${options.review} is gone.`);
-          return review;
-        } catch (error) {
-          if (error instanceof FileError) throw new HttpError(500, error.message);
-          throw error;
-        }
+      handler: () => loadReview(options.review),
+    },
+    { method: "GET", path: "/api/session", handler: () => session.current },
+    {
+      method: "PUT",
+      path: "/api/session/steps/:stepId/:box",
+      handler: async ({ req, params }) => {
+        const box = parse(BoxIdSchema, params.box);
+        const value = parse(BoxReviewSchema, await readJson(req));
+        const stepId = params.stepId ?? "";
+        return session.update((s) => ({ ...s, steps: withBoxReview(s.steps, stepId, box, value) }));
+      },
+    },
+    {
+      method: "PUT",
+      path: "/api/session/position",
+      handler: async ({ req }) => {
+        const position = parse(PositionSchema, await readJson(req));
+        return session.update((s) => ({ ...s, position }));
       },
     },
     {

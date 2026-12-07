@@ -24,10 +24,13 @@ export async function api<T>(
   method: "GET" | "PUT" | "POST",
   path: string,
   body?: unknown,
+  /** Let the request finish even when the page is closed. */
+  keepalive = false,
 ): Promise<T> {
   if (!token) throw new Error("This page was not opened by vr serve.");
   const response = await fetch(path, {
     method,
+    keepalive,
     headers: {
       Authorization: `Bearer ${token}`,
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),

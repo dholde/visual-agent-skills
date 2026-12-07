@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { FileError, readJsonFile } from "../server/files";
 import { currentBranch, repoRoot } from "../server/git";
 import { reviewFile, reviewRoot, serverLog } from "../server/paths";
-import { startReviewServer } from "../server/review-server";
+import { sessionFileFor, startReviewServer } from "../server/review-server";
 import {
   callServer,
   ensureLocalIgnore,
@@ -14,6 +14,7 @@ import {
   removeServerInfo,
 } from "../server/state";
 import { ReviewSchema } from "../shared/review";
+import { SessionSchema } from "../shared/session";
 import { numberFlag, type ParsedArgs, stringFlag, UsageError } from "./args";
 
 /** `vr serve` and `vr stop` (docs/decisions.md #31). */
@@ -52,8 +53,14 @@ async function findTarget(args: ParsedArgs): Promise<Target> {
           : `There is no review for the branch "${branch}" yet (expected ${review}). Write a draft and run "vr build" first.`,
       );
     }
+    // The detached server would fail on a broken session file; say so here.
+    await readJsonFile(sessionFileFor(review), SessionSchema);
   } catch (error) {
-    if (error instanceof FileError) throw new CommandError(error.message);
+    if (error instanceof FileError) {
+      throw new CommandError(
+        `${error.message}\nFix the file or delete it, then run vr serve again.`,
+      );
+    }
     throw error;
   }
   return { root, branch, review };

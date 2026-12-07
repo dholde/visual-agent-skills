@@ -31,4 +31,30 @@ test.describe("served by vr", () => {
     });
     expect(ok.status()).toBe(200);
   });
+
+  test("saves approvals, comments and the open step across a reload", async ({ page }) => {
+    await page.goto(`/#token=${E2E_TOKEN}`);
+    await page.getByRole("tab", { name: "Semantic-Tour" }).click();
+    await page
+      .getByRole("navigation", { name: "Tour steps" })
+      .getByRole("button", { name: /Connect database/ })
+      .click();
+    const details = page.locator('section[aria-labelledby="step-title"]');
+    const part = (title: string) => details.getByRole("region", { name: title, exact: true });
+
+    await part("Why").getByRole("button", { name: "Looks good" }).click();
+    await part("Test coverage").getByRole("button", { name: "Comment" }).click();
+    await part("Test coverage").getByRole("textbox").fill("Use a test database in CI.");
+    await expect(page.getByRole("status")).toHaveText("Saved");
+
+    await page.reload();
+    await page.getByRole("tab", { name: "Semantic-Tour" }).click();
+
+    await expect(page.locator("#step-title")).toHaveText("Connect database");
+    await expect(part("Why").getByRole("button", { name: "Why", expanded: false })).toBeVisible();
+    await expect(part("Test coverage").getByRole("textbox")).toHaveValue(
+      "Use a test database in CI.",
+    );
+    await expect(part("Test coverage").getByText("Open", { exact: true })).toBeVisible();
+  });
 });

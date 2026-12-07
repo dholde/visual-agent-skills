@@ -1,13 +1,19 @@
 import { useEffect, useState } from "react";
 import type { DiffFile } from "../../shared/diff";
 import type { Review } from "../../shared/review";
+import {
+  type BoxId,
+  type BoxReview,
+  boxReview,
+  type StepReviews,
+  stepStatus,
+} from "../../shared/session";
 import { type Spotlight, spotlightOn } from "../components/SpotlightMark";
 import type { LabelToneMap } from "../labels";
 import { scrollToElement, scrollToTop } from "../scroll";
 import { StepCode } from "./StepCode";
 import { StepDetails } from "./StepDetails";
 import { StepRail } from "./StepRail";
-import { boxReview, type StepReviews, stepStatus, withBoxReview } from "./stepReview";
 
 interface TourPageProps {
   review: Review;
@@ -18,7 +24,7 @@ interface TourPageProps {
   onFinish: () => void;
   /** The reviewer's approvals and comments; kept by the app so they survive tab changes. */
   reviews: StepReviews;
-  onReviewsChange: (reviews: StepReviews) => void;
+  onBoxReview: (stepId: string, box: BoxId, value: BoxReview) => void;
 }
 
 const BUTTON =
@@ -33,7 +39,7 @@ export function TourPage({
   onStepChange,
   onFinish,
   reviews,
-  onReviewsChange,
+  onBoxReview,
 }: TourPageProps) {
   const { steps } = review;
   const found = steps.findIndex((step) => step.id === stepId);
@@ -104,7 +110,7 @@ export function TourPage({
           tones={tones}
           onOpenAnchor={(anchorIndex) => openAnchor(step.id, anchorIndex)}
           boxReview={(box) => boxReview(reviews, step.id, box)}
-          onBoxReview={(box, value) => onReviewsChange(withBoxReview(reviews, step.id, box, value))}
+          onBoxReview={(box, value) => onBoxReview(step.id, box, value)}
           status={stepStatus(reviews, step.id)}
           footer={
             <nav aria-label="Step navigation" className="flex items-center justify-end gap-3">

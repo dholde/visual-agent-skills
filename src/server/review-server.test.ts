@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { sampleReview } from "../ui/fixtures/sample";
 import { reviewFile, serverFile } from "./paths";
@@ -42,9 +42,15 @@ describe("the review server", () => {
     expect(JSON.parse(res.body).title).toBe(sampleReview().title);
   });
 
-  it("explains a review file that is broken", async () => {
-    const { root, review } = repoWithReview('{"schemaVersion": 1}');
+  it("refuses to start with a broken review, and explains one that breaks later", async () => {
+    const broken = repoWithReview('{"schemaVersion": 1}');
+    await expect(
+      startReviewServer({ root: broken.root, branch: "feature/x", review: broken.review }),
+    ).rejects.toThrow(/does not have the expected shape/);
+
+    const { root, review } = repoWithReview();
     running = await startReviewServer({ root, branch: "feature/x", review });
+    writeFileSync(review, '{"schemaVersion": 1}');
 
     const res = await rawRequest(running.port, {
       path: "/api/review",
@@ -75,5 +81,64 @@ describe("the review server", () => {
 
     await expect(running.closed).resolves.toBeUndefined();
     expect(existsSync(serverFile(root))).toBe(false);
+  });
+
+  it("saves the reviewer's work in session.json next to the review", async () => {
+    const { root, review } = repoWithReview();
+    running = await startReviewServer({ root, branch: "feature/x", review });
+    const headers = {
+      authorization: `Bearer ${running.token}`,
+      "content-type": "application/json",
+    };
+
+    const empty = await rawRequest(running.port, { path: "/api/session", headers });
+    expect(JSON.parse(empty.body)).toEqual({
+      schemaVersion: 1,
+      reviewFingerprint: sampleReview().change.fingerprint,
+      steps: {},
+    });
+
+    const saved = await rawRequest(running.port, {
+      method: "PUT",
+      path: "/api/session/steps/add-database-config/tests",
+      headers,
+      body: JSON.stringify({ checked: false, comment: "Test the NaN case." }),
+    });
+    await rawRequest(running.port, {
+      method: "PUT",
+      path: "/api/session/position",
+      headers,
+      body: JSON.stringify({ stepId: "add-database-config" }),
+    });
+
+    expect(saved.status).toBe(200);
+    const file = JSON.parse(readFileSync(join(dirname(review), "session.json"), "utf8"));
+    expect(file.steps).toEqual({
+      "add-database-config": { tests: { checked: false, comment: "Test the NaN case." } },
+    });
+    expect(file.position).toEqual({ stepId: "add-database-config" });
+  });
+
+  it("refuses an unknown part or a malformed body", async () => {
+    const { root, review } = repoWithReview();
+    running = await startReviewServer({ root, branch: "feature/x", review });
+    const headers = { authorization: `Bearer ${running.token}` };
+
+    const unknownBox = await rawRequest(running.port, {
+      method: "PUT",
+      path: "/api/session/steps/add-database-config/colour",
+      headers,
+      body: JSON.stringify({ checked: true, comment: "" }),
+    });
+    const badBody = await rawRequest(running.port, {
+      method: "PUT",
+      path: "/api/session/steps/add-database-config/what",
+      headers,
+      body: JSON.stringify({ checked: "yes" }),
+    });
+
+    expect(unknownBox.status).toBe(400);
+    expect(badBody.status).toBe(400);
+    expect(JSON.parse(badBody.body).error).toMatch(/checked/);
   });
 });

@@ -1,25 +1,52 @@
+import { z } from "zod";
+
 /**
- * The reviewer's judgment of a step, part by part: an approval and a comment.
+ * The reviewer's work on a review: `.visual-review/<branch>/session.json`,
+ * local only and written by the server alone (docs/decisions.md #7, #12).
  *
+ * Each part of a step gets an approval and a comment:
  * - approved ("Looks good", or "Acknowledged" for risks), with or without a note
  * - not approved, with a comment: an open point (objection, question, change request)
  * - neither: not reviewed yet
- *
- * For now this lives only in the page; the local server will save it to
- * session.json (docs/decisions.md).
  */
 
-export type BoxId = "what" | "why" | "risks" | "tests";
+export const BOX_IDS = ["what", "why", "risks", "tests"] as const;
 
-export const BOX_IDS: readonly BoxId[] = ["what", "why", "risks", "tests"];
+export const BoxIdSchema = z.enum(BOX_IDS);
 
-export interface BoxReview {
-  checked: boolean;
-  comment: string;
-}
+export type BoxId = z.infer<typeof BoxIdSchema>;
 
-/** Box reviews by step id, then by box. */
+export const BoxReviewSchema = z.object({
+  checked: z.boolean(),
+  comment: z.string().max(20_000),
+});
+
+export type BoxReview = z.infer<typeof BoxReviewSchema>;
+
+/** Box reviews by step id, then by box. Step ids are the review's stable ids (#14). */
+export const StepReviewsSchema = z.record(
+  z.string(),
+  z.partialRecord(BoxIdSchema, BoxReviewSchema),
+);
+
 export type StepReviews = Readonly<Record<string, Partial<Record<BoxId, BoxReview>>>>;
+
+export const PositionSchema = z.object({ stepId: z.string().min(1) });
+
+export const SessionSchema = z.object({
+  schemaVersion: z.literal(1),
+  /** The fingerprint of the review this session was last used with. */
+  reviewFingerprint: z.string(),
+  /** The step the reviewer had open last. */
+  position: PositionSchema.optional(),
+  steps: StepReviewsSchema.default({}),
+});
+
+export type Session = z.infer<typeof SessionSchema>;
+
+export function emptySession(reviewFingerprint: string): Session {
+  return { schemaVersion: 1, reviewFingerprint, steps: {} };
+}
 
 export const EMPTY_BOX: BoxReview = { checked: false, comment: "" };
 
