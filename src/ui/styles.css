@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens from DESIGN.md (the single source of truth for visual design).
+ * Tailwind's default colors are removed, so only these tokens can be used.
+ */
+@theme {
+  --color-*: initial;
+
+  /* Brand & accent */
+  --color-primary: #ff3c00;
+  --color-on-primary: #ffffff;
+  --color-primary-deep: #f03800;
+  --color-accent-ember: #e83600;
+  --color-accent-coral: #ff764d;
+  --color-accent-peach: #ffb199;
+  --color-accent-apricot: #f9aa8b;
+  --color-badge-blush: #ffe1d6;
+
+  /* Surfaces */
+  --color-canvas: #faf6f1;
+  --color-surface: #ffffff;
+  --color-surface-soft: #f6f5f4;
+  --color-surface-sand: #f3f2ee;
+  --color-surface-chip: #f1f0ee;
+  --color-surface-stone: #dbd4cf;
+  --color-surface-mist: #ededed;
+  --color-surface-toggle: #eae5df;
+  --color-surface-segment: #edece8;
+  --color-plan-core: #f9f1ee;
+  --color-plan-pro: #f2f5f8;
+  --color-surface-dark: #181818;
+  --color-graphite: #313337;
+
+  /* Borders */
+  --color-hairline: #e0ded9;
+  --color-hairline-chip: #dbdad3;
+  --color-hairline-filter: #d8d5cf;
+  --color-hairline-plan: #e8e7e3;
+  --color-hairline-card: #cbc7c3;
+  --color-hairline-cool: #d8e0e4;
+
+  /* Text */
+  --color-ink: #18191b;
+  --color-ink-heading: #312e2e;
+  --color-ink-display: #37383c;
+  --color-ink-muted: #6f6c6a;
+  --color-ink-soft: #4b4d53;
+  --color-ink-faint: #949494;
+  --color-ink-option: #55585e;
+  --color-ink-chip: #212225;
+  --color-ink-plan-core: #50241b;
+  --color-ink-plan-pro: #21364c;
+
+  /* Fonts: substitutes named in DESIGN.md ("Note on Font Substitutes") */
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Type scale (subset used by the app) */
+  --text-heading: 48px;
+  --text-heading--line-height: 48px;
+  --text-heading--letter-spacing: -2.88px;
+  --text-heading-sm: 32px;
+  --text-heading-sm--line-height: 40px;
+  --text-heading-sm--letter-spacing: -1.28px;
+  --text-name: 20px;
+  --text-name--line-height: 28px;
+  --text-name--letter-spacing: -0.4px;
+  --text-lead: 18px;
+  --text-lead--line-height: 27px;
+  --text-body: 16px;
+  --text-body--line-height: 24px;
+  --text-body--letter-spacing: -0.32px;
+  --text-button: 14px;
+  --text-button--line-height: 20px;
+  --text-button--letter-spacing: -0.28px;
+  --text-nav: 14px;
+  --text-nav--line-height: 20px;
+  --text-small: 13px;
+  --text-small--line-height: 19.5px;
+  --text-caption: 12px;
+  --text-caption--line-height: 18px;
+  --text-eyebrow: 13px;
+  --text-eyebrow--line-height: 16px;
+  --text-eyebrow--letter-spacing: 1.56px;
+
+  /* Corner radius scale */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-xxl: 24px;
+
+  /* Elevation: inset ring used for selected segments */
+  --shadow-ring: inset 0 0 0 1px var(--color-hairline-chip), 0 1px 2px rgb(0 0 0 / 0.02);
+
+  /* Motion */
+  --animate-rise: rise 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade: fade 240ms ease-out both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: var(--color-badge-blush);
+  }
+}
+
+/* Respect reduced motion: the rise and fade animations are switched off. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --animate-rise: none;
+    --animate-fade: none;
+  }
+}

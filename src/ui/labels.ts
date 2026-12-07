@@ -1,0 +1,30 @@
+import type { Label } from "../shared/review";
+
+/**
+ * Label colors. The agent only names labels; the UI assigns each one a tone
+ * from this fixed palette (warm tints from DESIGN.md), in order of appearance.
+ * Class names are written out in full so Tailwind can find them.
+ */
+export interface LabelTone {
+  chip: string;
+  dot: string;
+}
+
+const TONES: readonly LabelTone[] = [
+  { chip: "bg-badge-blush text-ink-plan-core ring-accent-peach", dot: "bg-accent-coral" },
+  { chip: "bg-plan-pro text-ink-plan-pro ring-hairline-cool", dot: "bg-ink-plan-pro" },
+  { chip: "bg-surface-stone text-ink-heading ring-hairline-card", dot: "bg-graphite" },
+  { chip: "bg-accent-peach text-ink-plan-core ring-accent-apricot", dot: "bg-accent-ember" },
+  { chip: "bg-surface-mist text-ink-soft ring-hairline-filter", dot: "bg-ink-faint" },
+];
+
+export type LabelToneMap = ReadonlyMap<string, { label: Label; tone: LabelTone }>;
+
+export function assignLabelTones(labels: readonly Label[]): LabelToneMap {
+  return new Map(
+    labels.map((label, index) => [
+      label.id,
+      { label, tone: TONES[index % TONES.length] as LabelTone },
+    ]),
+  );
+}

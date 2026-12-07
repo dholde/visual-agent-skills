@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 0,
+  "change": {
+    "title": "Add server and database connection config",
+    "branch": "feature/db-config",
+    "base": "main"
+  },
+  "labels": [
+    {
+      "id": "config",
+      "name": "config",
+      "description": "Configuration files and templates"
+    },
+    {
+      "id": "connection",
+      "name": "connection",
+      "description": "Code that reads the configuration and opens connections"
+    }
+  ],
+  "summary": [
+    {
+      "text": "Adds configuration for server connections and storage.",
+      "labels": ["config"]
+    },
+    {
+      "text": "Implements reading the configuration from config to establish the connection.",
+      "labels": ["connection"]
+    }
+  ],
+  "steps": [
+    {
+      "id": "add-server-connection-config",
+      "title": "Add server connection config",
+      "summary": "Adds the connection config for the SQL database to the config file. Credentials go into .env.example as a template.",
+      "labels": ["config"]
+    },
+    {
+      "id": "add-database-config",
+      "title": "Add database config",
+      "summary": "Adds database settings such as pool size and timeouts next to the server connection.",
+      "labels": ["config"]
+    },
+    {
+      "id": "read-server-config-and-connect",
+      "title": "Read server config & connect",
+      "summary": "Loads the server config at startup and opens the server connection with it.",
+      "labels": ["connection"]
+    },
+    {
+      "id": "connect-database",
+      "title": "Connect database",
+      "summary": "Uses the database config to open a connection pool and checks it once on startup.",
+      "labels": ["connection"]
+    }
+  ]
+}

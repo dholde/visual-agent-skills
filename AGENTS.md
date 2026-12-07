@@ -25,3 +25,26 @@ Visual Code Review: a UI that guides a reviewer through a code change step by st
   gh api -H "Accept: application/vnd.github.raw" \
     "repos/voltagent/awesome-design-md/contents/design-md/<brand>/DESIGN.md?ref=<SHA>" > DESIGN.md
   ```
+
+## Commands
+
+Node 22+ and npm.
+
+- `npm install`: install dependencies
+- `npm run dev`: start the UI with sample data
+- `npm test`: run the tests (Vitest)
+- `npm run lint` / `npm run format`: check / fix code style (Biome; only `src/` and config files, never markdown)
+- `npm run typecheck`: TypeScript check
+- `npm run build`: production build
+
+Before committing, run `npm run lint && npm run typecheck && npm test`.
+
+## Project docs
+
+- `docs/decisions.md`: architecture and stack decisions. Read it before structural changes.
+- `wireframe/`: wireframes of the UI screens.
+
+## Working rules
+
+- Never push or open a pull request unless explicitly asked.
+- Don't store project knowledge in tool-specific memory. Put shared knowledge in this repo (`AGENTS.md`, `docs/`) so every tool has it.
