@@ -28,7 +28,7 @@ export function partText(step: Step, box: BoxId): string {
     case "risks":
       return step.risks.length === 0
         ? "No risks noted."
-        : step.risks.map((risk) => `- ${risk.text}`).join("\n");
+        : step.risks.map((risk) => `- [${risk.severity}] ${risk.text}`).join("\n");
     case "tests":
       return `Verdict: ${step.testCoverage.verdict}\n${step.testCoverage.text}`;
   }

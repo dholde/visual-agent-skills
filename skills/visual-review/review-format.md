@@ -26,12 +26,15 @@ but not this change.
     { "text": "Stores users and todos in the database, behind two repositories.", "labels": ["storage"] }
   ],
   "risks": [
-    { "text": "Existing deployments must set DATABASE_URL, or the server won't start." }
+    {
+      "severity": "required",
+      "text": "Existing deployments must set DATABASE_URL, or the server won't start. Mention it in the release notes."
+    }
   ],
   "diagram": {
     "title": "How a request reaches the database",
     "nodes": [
-      { "id": "handle-request", "label": "handleRequest()", "change": "modified", "step": "serve-from-database" },
+      { "id": "handle-request", "label": "handleRequest()", "change": "unchanged" },
       { "id": "todo-repository", "label": "TodoRepository", "change": "added", "step": "add-repositories" }
     ],
     "edges": [{ "from": "handle-request", "to": "todo-repository", "label": "todo id" }]
@@ -54,7 +57,11 @@ but not this change.
         { "file": "src/repositories.ts", "lines": { "start": 50, "end": 126 }, "note": "TodoRepository with list, create and complete." }
       ],
       "risks": [
-        { "text": "complete() updates by id only, so any user can complete any todo.", "anchor": 1 }
+        {
+          "severity": "critical",
+          "text": "complete() updates by id only, so any logged-in user can complete another user's todo by guessing its id. Pass the user id and add \"and user_id = $2\" to the update.",
+          "anchor": 1
+        }
       ]
     }
   ],
@@ -89,8 +96,10 @@ says what it groups.
 labels it concerns. Three to six points for a typical change.
 
 **`risks`** (top level): risks of the change as a whole, such as a needed
-migration, a breaking API or a new required setting. A risk that sits in one
-step's code belongs to that step instead; write each risk once.
+migration, a breaking API, a new required setting, or a change too large to
+review well. A risk that sits in one step's code belongs to that step instead;
+write each risk once. Each has a `severity` and a `text`, written like step
+risks (see below).
 
 **`steps`**: the semantic tour. One step per intention of the change, in the
 order a reader can follow: foundations before what builds on them. Typically
@@ -110,6 +119,9 @@ four to eight steps; let the change decide and don't pad or merge.
   `sufficient`, `insufficient` or `not-applicable` (docs, comments, templates,
   the tests themselves). The `text` names the tests that cover the step and
   what they check, says what is missing, and whether that is acceptable here.
+  If you ran the tests or tried an experiment (see `SKILL.md`, step 2), say
+  what you found: "Inverting the owner check in complete() leaves all tests
+  green."
 - `labels`: ids from the top-level `labels`.
 - `anchors`: where the step's code is. Never copy code; point at it.
   - `file`: the path exactly as the diff names it (the old path for a deleted
@@ -120,9 +132,22 @@ four to eight steps; let the change decide and don't pad or merge.
     binary files and for small files.
   - `note`: one sentence on what these lines do in this step. When a step has
     several anchors, each note says why that place changed.
-- `risks`: problems the reviewer should look at closely in this step, such as
-  security, correctness or data loss. Say what goes wrong and how to fix it.
-  `anchor` is the index (from 0) of the step's anchor that shows the problem.
+- `risks`: problems the reviewer should look at closely in this step (see
+  `review-checklist.md`). `anchor` is the index (from 0) of the step's anchor
+  that shows the problem.
+  - `severity`: `critical` when it must be fixed before merging (an
+    exploitable security hole, data loss, broken functionality); `required`
+    when it should be fixed before merging; `consider` for a worthwhile
+    suggestion that is not required. Be honest in both directions: don't
+    downgrade a real bug, don't inflate a preference. The UI shows critical
+    risks first and most prominently.
+  - `text`: what goes wrong, when, and what it leads to, as concretely as you
+    can ("any logged-in user can complete another user's todo by guessing its
+    id"), then how to fix it, naming the remedy for structural problems. If
+    the problem already exists on the base branch and the change only touches
+    it, say so, and use `consider` unless the change makes it worse.
+
+  Leave out style nits and remarks without a consequence.
 
 **`diagram`**: how the pieces of the change connect, read left to right: the
 functions, classes, modules or commands it adds or changes and the unchanged

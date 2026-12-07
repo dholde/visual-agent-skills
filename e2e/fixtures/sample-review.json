@@ -52,9 +52,11 @@
   ],
   "risks": [
     {
+      "severity": "required",
       "text": "Existing deployments must set DATABASE_URL before upgrading; without it the server refuses to start."
     },
     {
+      "severity": "consider",
       "text": "Data in the old in-memory arrays is not migrated; the database starts empty."
     }
   ],
@@ -359,6 +361,7 @@
       ],
       "risks": [
         {
+          "severity": "critical",
           "text": "Any logged-in user can complete any other user's todo by guessing its id. Before this change, completeTodo only matched todos of the current user; now neither the handler nor TodoRepository.complete checks the owner. Pass the current user through and add \"and user_id = $2\" to the update.",
           "anchor": 2
         }

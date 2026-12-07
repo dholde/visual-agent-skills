@@ -47,7 +47,7 @@ Before committing, run `npm run lint && npm run typecheck && npm test`, and `npm
 
 - `docs/decisions.md`: architecture and stack decisions. Read it before structural changes.
 - `wireframe/`: wireframes of the UI screens.
-- `skills/visual-review/`: the skill users install. `SKILL.md` (the agent's instructions) and `review-format.md` (how to write a review) are written by hand; `vr.mjs` and `ui/` are built.
+- `skills/visual-review/`: the skill users install. `SKILL.md` (the agent's instructions), `review-checklist.md` (what to look for) and `review-format.md` (how to write the draft) are written by hand; `vr.mjs` and `ui/` are built.
 
 ## Working rules
 

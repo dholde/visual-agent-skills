@@ -55,10 +55,11 @@ describe("openPointsText", () => {
 });
 
 describe("reviewSummary", () => {
+  // The sample has one critical risk, on step 6.
   const review = sampleReview();
   const all = (value: BoxReview) => ({ what: value, why: value, risks: value, tests: value });
 
-  it("lists open points, notes, unanswered questions and what to do next", () => {
+  it("lists critical risks, open points, notes, unanswered questions and what to do next", () => {
     const steps: Record<string, Partial<Record<(typeof BOX_IDS)[number], BoxReview>>> = {};
     for (const step of review.steps) steps[step.id] = all(approved);
     steps["add-database-config"] = {
@@ -87,6 +88,9 @@ describe("reviewSummary", () => {
         `The reviewer finished the visual review of "${review.title}".`,
         "",
         "Steps: 6 of 7 reviewed, 1 with open points.",
+        "",
+        "Critical risks in the review:",
+        `- Step 6 · Serve requests from the database: "${review.steps[5]?.risks[0]?.text}" (acknowledged by the reviewer)`,
         "",
         "Open points (the reviewer did not approve these parts):",
         '- Step 2 · Add database config · Test coverage: "Test a non-numeric pool size."',

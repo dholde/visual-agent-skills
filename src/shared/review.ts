@@ -49,7 +49,16 @@ export const ChangeItemSchema = z.object({
 });
 
 /** A risk of the change as a whole. Risks of one step sit on that step. */
+/**
+ * How much a risk matters:
+ * - critical: must be fixed before merging (exploitable security hole, data loss, broken behavior)
+ * - required: should be fixed before merging
+ * - consider: a worthwhile suggestion, not required
+ */
+export const RiskSeveritySchema = z.enum(["critical", "required", "consider"]);
+
 export const RiskSchema = z.object({
+  severity: RiskSeveritySchema.default("required"),
   text,
 });
 
@@ -82,6 +91,7 @@ export const AnchorSchema = z.object({
  * the step's anchor that shows the problem.
  */
 export const StepRiskSchema = z.object({
+  severity: RiskSeveritySchema.default("required"),
   text,
   anchor: z.number().int().nonnegative().optional(),
 });
@@ -277,6 +287,10 @@ export type ChangeItem = z.infer<typeof ChangeItemSchema>;
 export type Risk = z.infer<typeof RiskSchema>;
 export type Anchor = z.infer<typeof AnchorSchema>;
 export type StepRisk = z.infer<typeof StepRiskSchema>;
+export type RiskSeverity = z.infer<typeof RiskSeveritySchema>;
+
+/** Most severe first. */
+export const SEVERITY_ORDER: readonly RiskSeverity[] = ["critical", "required", "consider"];
 export type TestCoverage = z.infer<typeof TestCoverageSchema>;
 export type Step = z.infer<typeof StepSchema>;
 export type DiagramNode = z.infer<typeof DiagramNodeSchema>;

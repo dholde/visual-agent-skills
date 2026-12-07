@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readServerInfo } from "../server/state";
 import { git, rawRequest, tempRepo } from "../server/testing";
+import { DraftSchema } from "../shared/review";
 
 /**
  * A smoke test of the skill folder as `npx skills add` installs it: the
@@ -27,6 +28,20 @@ describe("the skill folder", () => {
 
     expect(text).toMatch(/^---\nname: visual-review\ndescription: .{40,}\n---\n/);
     expect(readFileSync(join(skill, "review-format.md"), "utf8")).toContain("## The shape");
+  });
+
+  it("shows an example draft in review-format.md that is valid", () => {
+    const text = readFileSync(join(skill, "review-format.md"), "utf8");
+    const example = /```json\n([\s\S]*?)\n```/.exec(text)?.[1] ?? "";
+
+    expect(DraftSchema.safeParse(JSON.parse(example)).error?.issues).toBeUndefined();
+  });
+
+  it("names only files that ship with the skill", () => {
+    const text = readFileSync(join(skill, "SKILL.md"), "utf8");
+    for (const file of text.match(/\$skill\/[\w.-]+/g) ?? []) {
+      expect(existsSync(join(skill, file.slice("$skill/".length)))).toBe(true);
+    }
   });
 
   it("builds, serves and listens in a fresh repository", async () => {

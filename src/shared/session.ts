@@ -191,6 +191,20 @@ export function reviewSummary(review: Review, session: Session): string {
   const notReviewed = review.steps
     .filter((step) => stepStatus(reviews, step.id).state === "in-progress")
     .map((step) => `- Step ${review.steps.indexOf(step) + 1} · ${step.title}`);
+  // Critical risks the agent raised, and whether the reviewer acknowledged them.
+  const critical = [
+    ...review.risks
+      .filter((risk) => risk.severity === "critical")
+      .map((risk) => `- Whole change: ${quote(risk.text)}`),
+    ...review.steps.flatMap((step, index) =>
+      step.risks
+        .filter((risk) => risk.severity === "critical")
+        .map((risk) => {
+          const acknowledged = boxReview(reviews, step.id, "risks").checked;
+          return `- Step ${index + 1} · ${step.title}: ${quote(risk.text)} (${acknowledged ? "acknowledged by the reviewer" : "not acknowledged"})`;
+        }),
+    ),
+  ];
   const unanswered = chat
     .filter((entry) => entry.answer === undefined)
     .map((entry) => `- ${entry.id} · ${label(entry.stepId, entry.box)}: ${quote(entry.question)}`);
@@ -203,6 +217,7 @@ export function reviewSummary(review: Review, session: Session): string {
   const section = (title: string, items: string[]) => {
     if (items.length > 0) lines.push("", title, ...items);
   };
+  section("Critical risks in the review:", critical);
   section("Open points (the reviewer did not approve these parts):", openPoints);
   section("Notes on approved parts:", notes);
   section("Not reviewed yet:", notReviewed);

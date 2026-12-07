@@ -28,6 +28,9 @@ export function StepCode({ step, files, spotlight }: StepCodeProps) {
           delay={80 + index * 60}
           spotlightKey={spotlight?.index === index ? spotlight.key : undefined}
           flagged={step.risks.some((risk) => risk.anchor === index)}
+          critical={step.risks.some(
+            (risk) => risk.anchor === index && risk.severity === "critical",
+          )}
         />
       ))}
     </div>
@@ -43,9 +46,19 @@ interface AnchorBlockProps {
   spotlightKey: number | undefined;
   /** A risk of the step points at this block. */
   flagged: boolean;
+  /** One of those risks is critical. */
+  critical: boolean;
 }
 
-function AnchorBlock({ id, anchor, files, delay, spotlightKey, flagged }: AnchorBlockProps) {
+function AnchorBlock({
+  id,
+  anchor,
+  files,
+  delay,
+  spotlightKey,
+  flagged,
+  critical,
+}: AnchorBlockProps) {
   const file = findFile(files, anchor.file);
   const tokens = useHighlight(file);
   const problem = anchorProblem(anchor, files);
@@ -64,7 +77,7 @@ function AnchorBlock({ id, anchor, files, delay, spotlightKey, flagged }: Anchor
         <FileHeader
           file={file}
           detail={rangeText(anchor)}
-          aside={flagged ? <RiskBadge /> : undefined}
+          aside={flagged ? <RiskBadge critical={critical} /> : undefined}
         />
       ) : (
         <div className="border-b border-hairline px-4 py-3 font-mono text-small text-ink">

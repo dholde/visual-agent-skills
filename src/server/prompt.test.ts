@@ -25,7 +25,7 @@ describe("questionPrompt", () => {
 
     expect(prompt).toContain("Step 6 of 7: Serve requests from the database");
     expect(prompt).toContain("Part: Risks");
-    expect(prompt).toContain("- Any logged-in user can complete any other user's todo");
+    expect(prompt).toContain("- [critical] Any logged-in user can complete any other user's todo");
     expect(prompt).toContain("- src/routes.ts, lines 60–67: ");
     expect(prompt).toContain("Q: Is this new?\nA: Yes, the old code checked the owner.");
     expect(prompt).toContain("Question:\nHow do I fix it?");

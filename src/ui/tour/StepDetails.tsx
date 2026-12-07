@@ -3,6 +3,7 @@ import type { Anchor, Step, TestCoverage } from "../../shared/review";
 import { type BoxId, type BoxReview, openPointsText, type StepStatus } from "../../shared/session";
 import { splitPath } from "../code/FileHeader";
 import { LabelChip } from "../components/LabelChip";
+import { bySeverity, SeverityChip } from "../components/SeverityChip";
 import type { LabelToneMap } from "../labels";
 import { ReviewSection } from "./ReviewSection";
 
@@ -169,9 +170,10 @@ export function StepDetails({
             <p className="text-body text-ink-muted">No risks noted.</p>
           ) : (
             <ul className="divide-y divide-accent-peach/40 rounded-lg border-l-2 border-accent-ember bg-badge-blush px-4">
-              {step.risks.map((risk) => (
+              {bySeverity(step.risks).map((risk) => (
                 <li key={risk.text} className="py-3">
-                  <p className="text-body text-ink-plan-core">{risk.text}</p>
+                  <SeverityChip severity={risk.severity} />
+                  <p className="mt-1.5 text-body text-ink-plan-core">{risk.text}</p>
                   {risk.anchor !== undefined && (
                     <button
                       type="button"

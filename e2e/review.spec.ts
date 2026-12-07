@@ -84,16 +84,19 @@ test.describe("overview", () => {
     await expect(overview.getByText("Inferred from the code")).toBeVisible();
   });
 
-  test("lists the risks of the whole change, then the step risks with a link", async ({ page }) => {
+  test("lists all risks most severe first, step risks with a link", async ({ page }) => {
     await page.goto("/");
-    const risks = page.locator('section[aria-labelledby="risks-title"] li');
+    const section = page.locator('section[aria-labelledby="risks-title"]');
+    const risks = section.locator("li");
 
+    await expect(section).toContainText("1 critical · 1 required · 1 to consider");
     await expect(risks).toHaveCount(3);
-    await expect(risks.nth(0)).toContainText("Whole change");
-    await expect(risks.nth(1)).toContainText("Whole change");
-    await expect(risks.nth(2)).toContainText("Step 06 · Serve requests from the database");
+    await expect(risks.nth(0)).toContainText("CriticalStep 06 · Serve requests from the database");
+    await expect(risks.nth(1)).toContainText("RequiredWhole change");
+    await expect(risks.nth(2)).toContainText("ConsiderWhole change");
+    await expect(risks.nth(1).getByRole("button")).toHaveCount(0);
 
-    await risks.nth(2).getByRole("button", { name: "Open the step" }).click();
+    await risks.nth(0).getByRole("button", { name: "Open the step" }).click();
     await expect(stepTitle(page)).toHaveText("Serve requests from the database");
     await expect(
       stepDetails(page).getByRole("region", { name: "Risks", exact: true }),
@@ -305,7 +308,7 @@ test.describe("semantic tour", () => {
     const flaggedStep = page
       .locator('section[aria-labelledby="tour-title"] li')
       .filter({ hasText: "Serve requests from the database" });
-    await expect(flaggedStep).toContainText("Risk");
+    await expect(flaggedStep).toContainText("Critical risk");
 
     await page.getByRole("tab", { name: "Semantic-Tour" }).click();
     await openStep(page, "Serve requests from the database");
@@ -314,7 +317,8 @@ test.describe("semantic tour", () => {
 
     await risks.getByRole("button", { name: "Show the code" }).click();
     const block = page.locator("#anchor-2");
-    await expect(block).toContainText("Risk");
+    await expect(block).toContainText("Critical risk");
+    await expect(risks).toContainText("Critical");
     await expect(block).toContainText("repos.todos.complete(id)");
     await expectInViewBelowHeader(page, block);
     await expectSpotlight(block);
