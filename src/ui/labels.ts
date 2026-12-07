@@ -28,3 +28,9 @@ export function assignLabelTones(labels: readonly Label[]): LabelToneMap {
     ]),
   );
 }
+
+/** The dot color of a step: the tone of its first label. */
+export function stepDot(labelIds: readonly string[], tones: LabelToneMap): string {
+  const first = labelIds[0];
+  return (first && tones.get(first)?.tone.dot) || "bg-ink-faint";
+}

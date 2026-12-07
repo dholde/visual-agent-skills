@@ -32,12 +32,13 @@ Node 22+ and npm.
 
 - `npm install`: install dependencies
 - `npm run dev`: start the UI with sample data
-- `npm test`: run the tests (Vitest)
+- `npm test`: run the unit tests (Vitest)
+- `npm run test:e2e`: run the browser tests in `e2e/` (Playwright; uses the installed Google Chrome and starts the dev server itself)
 - `npm run lint` / `npm run format`: check / fix code style (Biome; only `src/` and config files, never markdown)
 - `npm run typecheck`: TypeScript check
 - `npm run build`: production build
 
-Before committing, run `npm run lint && npm run typecheck && npm test`.
+Before committing, run `npm run lint && npm run typecheck && npm test`, and `npm run test:e2e` after UI changes.
 
 ## Project docs
 

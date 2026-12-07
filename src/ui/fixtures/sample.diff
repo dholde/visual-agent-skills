@@ -1,0 +1,471 @@
+diff --git a/.env.example b/.env.example
+new file mode 100644
+index 0000000..fcb5aeb
+--- /dev/null
++++ b/.env.example
+@@ -0,0 +1,8 @@
++# Server
++SERVER_HOST=127.0.0.1
++SERVER_PORT=3000
++
++# Database
++DATABASE_URL=postgres://app:app@localhost:5432/app
++DATABASE_POOL_SIZE=10
++DATABASE_TIMEOUT_MS=5000
+diff --git a/AGENTS.md b/AGENTS.md
+index 5e36571..5f975df 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -2,7 +2,10 @@
+ 
+ ## Running locally
+ 
+-Run `npm install`, then `npm start`.
++Run `npm install`, copy `.env.example` to `.env`, then `npm start`.
++
++The server reads the `SERVER_*` variables and the database the `DATABASE_*`
++variables. Defaults and required values are defined in `src/config.ts`.
+ 
+ ## Tests
+ 
+diff --git a/src/config.ts b/src/config.ts
+new file mode 100644
+index 0000000..cf91aa0
+--- /dev/null
++++ b/src/config.ts
+@@ -0,0 +1,31 @@
++export interface ServerConfig {
++  host: string;
++  port: number;
++}
++
++export interface DatabaseConfig {
++  url: string;
++  poolSize: number;
++  timeoutMs: number;
++}
++
++function required(name: string): string {
++  const value = process.env[name];
++  if (!value) throw new Error(`Missing environment variable ${name}`);
++  return value;
++}
++
++export function loadServerConfig(): ServerConfig {
++  return {
++    host: process.env.SERVER_HOST ?? "127.0.0.1",
++    port: Number(process.env.SERVER_PORT ?? 3000),
++  };
++}
++
++export function loadDatabaseConfig(): DatabaseConfig {
++  return {
++    url: required("DATABASE_URL"),
++    poolSize: Number(process.env.DATABASE_POOL_SIZE ?? 10),
++    timeoutMs: Number(process.env.DATABASE_TIMEOUT_MS ?? 5000),
++  };
++}
+diff --git a/src/db.ts b/src/db.ts
+new file mode 100644
+index 0000000..37a6dde
+--- /dev/null
++++ b/src/db.ts
+@@ -0,0 +1,13 @@
++import { Pool } from "pg";
++import type { DatabaseConfig } from "./config";
++
++/** Opens a connection pool and checks it once, so a bad config fails at startup. */
++export async function connectDatabase(config: DatabaseConfig): Promise<Pool> {
++  const pool = new Pool({
++    connectionString: config.url,
++    max: config.poolSize,
++    connectionTimeoutMillis: config.timeoutMs,
++  });
++  await pool.query("select 1");
++  return pool;
++}
+diff --git a/src/defaults.ts b/src/defaults.ts
+deleted file mode 100644
+index b28c2dc..0000000
+--- a/src/defaults.ts
++++ /dev/null
+@@ -1,2 +0,0 @@
+-export const HOST = "127.0.0.1";
+-export const PORT = 3000;
+diff --git a/src/repositories.ts b/src/repositories.ts
+new file mode 100644
+index 0000000..72b38d6
+--- /dev/null
++++ b/src/repositories.ts
+@@ -0,0 +1,126 @@
++import type { Pool } from "pg";
++
++export interface User {
++  id: number;
++  name: string;
++  email: string;
++  createdAt: Date;
++}
++
++export interface Todo {
++  id: number;
++  userId: number;
++  title: string;
++  done: boolean;
++  createdAt: Date;
++  completedAt: Date | null;
++}
++
++interface UserRow {
++  id: number;
++  name: string;
++  email: string;
++  created_at: Date;
++}
++
++interface TodoRow {
++  id: number;
++  user_id: number;
++  title: string;
++  done: boolean;
++  created_at: Date;
++  completed_at: Date | null;
++}
++
++function toUser(row: UserRow): User {
++  return { id: row.id, name: row.name, email: row.email, createdAt: row.created_at };
++}
++
++function toTodo(row: TodoRow): Todo {
++  return {
++    id: row.id,
++    userId: row.user_id,
++    title: row.title,
++    done: row.done,
++    createdAt: row.created_at,
++    completedAt: row.completed_at,
++  };
++}
++
++/** Reads users. Writing users is not part of this change. */
++export class UserRepository {
++  constructor(private readonly db: Pool) {}
++
++  async list(): Promise<User[]> {
++    const { rows } = await this.db.query<UserRow>(
++      "select id, name, email, created_at from users order by name asc",
++    );
++    return rows.map(toUser);
++  }
++
++  async findById(id: number): Promise<User | undefined> {
++    const { rows } = await this.db.query<UserRow>(
++      "select id, name, email, created_at from users where id = $1",
++      [id],
++    );
++    const row = rows[0];
++    return row ? toUser(row) : undefined;
++  }
++
++  async findByEmail(email: string): Promise<User | undefined> {
++    const { rows } = await this.db.query<UserRow>(
++      "select id, name, email, created_at from users where lower(email) = lower($1)",
++      [email],
++    );
++    const row = rows[0];
++    return row ? toUser(row) : undefined;
++  }
++}
++
++/** Reads and writes todos; every todo belongs to one user. */
++export class TodoRepository {
++  constructor(private readonly db: Pool) {}
++
++  async listForUser(userId: number): Promise<Todo[]> {
++    const { rows } = await this.db.query<TodoRow>(
++      "select id, user_id, title, done, created_at, completed_at from todos where user_id = $1 order by done asc, created_at desc",
++      [userId],
++    );
++    return rows.map(toTodo);
++  }
++
++  async create(userId: number, title: string): Promise<Todo> {
++    const { rows } = await this.db.query<TodoRow>(
++      "insert into todos (user_id, title, done, created_at) values ($1, $2, false, now()) returning id, user_id, title, done, created_at, completed_at",
++      [userId, title.trim()],
++    );
++    const row = rows[0];
++    if (!row) throw new Error("insert into todos returned no row");
++    return toTodo(row);
++  }
++
++  async complete(id: number): Promise<Todo | undefined> {
++    const { rows } = await this.db.query<TodoRow>(
++      "update todos set done = true, completed_at = coalesce(completed_at, now()) where id = $1 returning id, user_id, title, done, created_at, completed_at",
++      [id],
++    );
++    const row = rows[0];
++    return row ? toTodo(row) : undefined;
++  }
++
++  async countOpen(userId: number): Promise<number> {
++    const { rows } = await this.db.query<{ count: string }>(
++      "select count(*) from todos where user_id = $1 and done = false",
++      [userId],
++    );
++    return Number(rows[0]?.count ?? 0);
++  }
++
++  async deleteCompletedBefore(cutoff: Date): Promise<number> {
++    const result = await this.db.query(
++      "delete from todos where done = true and completed_at < $1",
++      [cutoff],
++    );
++    return result.rowCount ?? 0;
++  }
++}
+diff --git a/src/routes.ts b/src/routes.ts
+index 2a9b0ac..8cb9d56 100644
+--- a/src/routes.ts
++++ b/src/routes.ts
+@@ -1,26 +1,12 @@
+ import type { IncomingMessage, ServerResponse } from "node:http";
++import type { Pool } from "pg";
++import { TodoRepository, UserRepository } from "./repositories";
+ 
+-interface User {
+-  id: number;
+-  name: string;
+-  email: string;
++interface Repositories {
++  users: UserRepository;
++  todos: TodoRepository;
+ }
+ 
+-interface Todo {
+-  id: number;
+-  userId: number;
+-  title: string;
+-  done: boolean;
+-}
+-
+-// In-memory data until there is a database.
+-const users: User[] = [
+-  { id: 1, name: "Ada", email: "ada@example.com" },
+-  { id: 2, name: "Grace", email: "grace@example.com" },
+-];
+-const todos: Todo[] = [];
+-let nextTodoId = 1;
+-
+ function sendJson(res: ServerResponse, status: number, body: unknown): void {
+   res.writeHead(status, { "content-type": "application/json" });
+   res.end(JSON.stringify(body));
+@@ -39,12 +25,12 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
+   return text ? JSON.parse(text) : {};
+ }
+ 
+-function listUsers(res: ServerResponse): void {
+-  sendJson(res, 200, users);
++async function listUsers(res: ServerResponse, repos: Repositories): Promise<void> {
++  sendJson(res, 200, await repos.users.list());
+ }
+ 
+-function getUser(res: ServerResponse, id: number): void {
+-  const user = users.find((u) => u.id === id);
++async function getUser(res: ServerResponse, repos: Repositories, id: number): Promise<void> {
++  const user = await repos.users.findById(id);
+   if (!user) {
+     sendJson(res, 404, { error: "user not found" });
+     return;
+@@ -52,60 +38,73 @@ function getUser(res: ServerResponse, id: number): void {
+   sendJson(res, 200, user);
+ }
+ 
+-function listTodos(res: ServerResponse, userId: number): void {
+-  sendJson(
+-    res,
+-    200,
+-    todos.filter((todo) => todo.userId === userId),
+-  );
++async function listTodos(res: ServerResponse, repos: Repositories, userId: number): Promise<void> {
++  sendJson(res, 200, await repos.todos.listForUser(userId));
+ }
+ 
+-async function createTodo(req: IncomingMessage, res: ServerResponse, userId: number): Promise<void> {
++async function createTodo(
++  req: IncomingMessage,
++  res: ServerResponse,
++  repos: Repositories,
++  userId: number,
++): Promise<void> {
+   const body = (await readJson(req)) as { title?: string };
+   if (!body.title) {
+     sendJson(res, 400, { error: "title is required" });
+     return;
+   }
+-  const todo: Todo = { id: nextTodoId++, userId, title: body.title, done: false };
+-  todos.push(todo);
++  const todo = await repos.todos.create(userId, body.title);
+   sendJson(res, 201, todo);
+ }
+ 
+-function completeTodo(res: ServerResponse, userId: number, id: number): void {
+-  // Users may only complete their own todos.
+-  const todo = todos.find((t) => t.id === id && t.userId === userId);
++async function completeTodo(res: ServerResponse, repos: Repositories, id: number): Promise<void> {
++  const todo = await repos.todos.complete(id);
+   if (!todo) {
+     sendJson(res, 404, { error: "todo not found" });
+     return;
+   }
+-  todo.done = true;
+   sendJson(res, 200, todo);
+ }
+ 
+-function health(res: ServerResponse): void {
+-  sendJson(res, 200, { status: "ok" });
++async function health(res: ServerResponse, db: Pool): Promise<void> {
++  try {
++    await db.query("select 1");
++    sendJson(res, 200, { status: "ok", database: "ok" });
++  } catch (error) {
++    console.error("health check: database query failed", error);
++    sendJson(res, 503, { status: "degraded", database: "unavailable" });
++  }
+ }
+ 
+-export async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
++export async function handleRequest(
++  req: IncomingMessage,
++  res: ServerResponse,
++  db: Pool,
++): Promise<void> {
++  const repos: Repositories = { users: new UserRepository(db), todos: new TodoRepository(db) };
+   const url = new URL(req.url ?? "/", "http://localhost");
+   const parts = url.pathname.split("/").filter(Boolean);
+   const method = req.method ?? "GET";
+ 
+-  if (method === "GET" && url.pathname === "/health") return health(res);
+-  if (method === "GET" && url.pathname === "/users") return listUsers(res);
+-
+-  if (parts[0] === "users" && parts[1]) {
+-    const userId = Number(parts[1]);
+-    if (method === "GET" && parts.length === 2) return getUser(res, userId);
+-    if (method === "GET" && parts[2] === "todos") return listTodos(res, userId);
+-    if (method === "POST" && parts[2] === "todos") return createTodo(req, res, userId);
+-  }
+-
+-  if (method === "POST" && parts[0] === "todos" && parts[2] === "complete") {
+-    const userId = currentUserId(req);
+-    if (userId === undefined) return sendJson(res, 401, { error: "login required" });
+-    return completeTodo(res, userId, Number(parts[1]));
++  try {
++    if (method === "GET" && url.pathname === "/health") return await health(res, db);
++    if (method === "GET" && url.pathname === "/users") return await listUsers(res, repos);
++
++    if (parts[0] === "users" && parts[1]) {
++      const userId = Number(parts[1]);
++      if (method === "GET" && parts.length === 2) return await getUser(res, repos, userId);
++      if (method === "GET" && parts[2] === "todos") return await listTodos(res, repos, userId);
++      if (method === "POST" && parts[2] === "todos") return await createTodo(req, res, repos, userId);
++    }
++
++    if (method === "POST" && parts[0] === "todos" && parts[2] === "complete") {
++      if (currentUserId(req) === undefined) return sendJson(res, 401, { error: "login required" });
++      return await completeTodo(res, repos, Number(parts[1]));
++    }
++
++    sendJson(res, 404, { error: "not found" });
++  } catch (error) {
++    console.error(`${method} ${url.pathname} failed`, error);
++    sendJson(res, 500, { error: "internal error" });
+   }
+-
+-  sendJson(res, 404, { error: "not found" });
+ }
+diff --git a/src/server.ts b/src/server.ts
+index ebc0abd..9d23c52 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -1,5 +1,6 @@
+ import { createServer } from "node:http";
+-import { HOST, PORT } from "./defaults";
++import { loadDatabaseConfig, loadServerConfig } from "./config";
++import { connectDatabase } from "./db";
+ import { handleRequest } from "./routes";
+ 
+ function logStartup(host: string, port: number): void {
+@@ -14,9 +15,11 @@ function handleShutdown(signal: string): void {
+ process.on("SIGINT", () => handleShutdown("SIGINT"));
+ process.on("SIGTERM", () => handleShutdown("SIGTERM"));
+ 
+-export function start(): void {
+-  const server = createServer(handleRequest);
+-  server.listen(PORT, HOST, () => logStartup(HOST, PORT));
++export async function start(): Promise<void> {
++  const { host, port } = loadServerConfig();
++  const db = await connectDatabase(loadDatabaseConfig());
++  const server = createServer((req, res) => handleRequest(req, res, db));
++  server.listen(port, host, () => logStartup(host, port));
+ }
+ 
+-start();
++await start();
+diff --git a/test/config.test.ts b/test/config.test.ts
+new file mode 100644
+index 0000000..14e55ae
+--- /dev/null
++++ b/test/config.test.ts
+@@ -0,0 +1,52 @@
++import { afterEach, describe, expect, it } from "vitest";
++import { loadDatabaseConfig, loadServerConfig } from "../src/config";
++
++const saved = { ...process.env };
++
++afterEach(() => {
++  process.env = { ...saved };
++});
++
++describe("loadServerConfig", () => {
++  it("falls back to the local defaults", () => {
++    delete process.env.SERVER_HOST;
++    delete process.env.SERVER_PORT;
++
++    expect(loadServerConfig()).toEqual({ host: "127.0.0.1", port: 3000 });
++  });
++
++  it("reads host and port from the environment", () => {
++    process.env.SERVER_HOST = "0.0.0.0";
++    process.env.SERVER_PORT = "8080";
++
++    expect(loadServerConfig()).toEqual({ host: "0.0.0.0", port: 8080 });
++  });
++});
++
++describe("loadDatabaseConfig", () => {
++  it("requires DATABASE_URL", () => {
++    delete process.env.DATABASE_URL;
++
++    expect(() => loadDatabaseConfig()).toThrow("Missing environment variable DATABASE_URL");
++  });
++
++  it("uses defaults for pool size and timeout", () => {
++    process.env.DATABASE_URL = "postgres://localhost/test";
++    delete process.env.DATABASE_POOL_SIZE;
++    delete process.env.DATABASE_TIMEOUT_MS;
++
++    expect(loadDatabaseConfig()).toEqual({
++      url: "postgres://localhost/test",
++      poolSize: 10,
++      timeoutMs: 5000,
++    });
++  });
++
++  it("reads pool size and timeout from the environment", () => {
++    process.env.DATABASE_URL = "postgres://localhost/test";
++    process.env.DATABASE_POOL_SIZE = "25";
++    process.env.DATABASE_TIMEOUT_MS = "2000";
++
++    expect(loadDatabaseConfig()).toMatchObject({ poolSize: 25, timeoutMs: 2000 });
++  });
++});

@@ -1,6 +1,7 @@
 import type { Review } from "../../shared/review";
+import { ConcernBadge } from "../components/ConcernBadge";
 import { LabelChip } from "../components/LabelChip";
-import type { LabelToneMap } from "../labels";
+import { type LabelToneMap, stepDot } from "../labels";
 
 interface TourEntryProps {
   review: Review;
@@ -47,8 +48,7 @@ export function TourEntry({ review, tones, onOpenStep }: TourEntryProps) {
 
       <ol className="mt-8">
         {steps.map((step, index) => {
-          const firstLabel = step.labels[0];
-          const dot = (firstLabel && tones.get(firstLabel)?.tone.dot) ?? "bg-ink-faint";
+          const dot = stepDot(step.labels, tones);
           const isLast = index === steps.length - 1;
 
           return (
@@ -82,6 +82,7 @@ export function TourEntry({ review, tones, onOpenStep }: TourEntryProps) {
                       <LabelChip key={labelId} labelId={labelId} tones={tones} />
                     ))}
                     <span className="text-name text-ink-heading">{step.title}</span>
+                    {step.concerns.length > 0 && <ConcernBadge count={step.concerns.length} />}
                   </span>
                   <span className="mt-1 block max-w-2xl text-body text-ink-muted">
                     {step.summary}

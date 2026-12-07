@@ -52,6 +52,18 @@
   --color-ink-plan-core: #50241b;
   --color-ink-plan-pro: #21364c;
 
+  /*
+   * App additions, not in DESIGN.md: diff colors. DESIGN.md has no green or
+   * red, so these are soft tints that sit on the warm canvas. Rows use the
+   * light tint, line numbers the stronger one, markers and counts the ink.
+   */
+  --color-diff-add: #ecf7ee;
+  --color-diff-add-gutter: #d7efdc;
+  --color-diff-add-ink: #1d7a3a;
+  --color-diff-del: #fdeeec;
+  --color-diff-del-gutter: #f8d9d5;
+  --color-diff-del-ink: #b3261e;
+
   /* Fonts: substitutes named in DESIGN.md ("Note on Font Substitutes") */
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -97,6 +109,8 @@
   /* Motion */
   --animate-rise: rise 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
   --animate-fade: fade 240ms ease-out both;
+  /* Marks the code block picked under "Affected files": two slow pulses, then gone. */
+  --animate-spotlight: spotlight 3.2s ease-in-out forwards;
 
   @keyframes rise {
     from {
@@ -106,6 +120,24 @@
     to {
       opacity: 1;
       transform: translateY(0);
+    }
+  }
+
+  @keyframes spotlight {
+    0% {
+      opacity: 0;
+    }
+    12% {
+      opacity: 1;
+    }
+    36% {
+      opacity: 0.3;
+    }
+    60% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
     }
   }
 
@@ -120,7 +152,14 @@
 }
 
 @layer base {
+  :root {
+    /* Height of the sticky header; App measures it and keeps this current. */
+    --header-height: 72px;
+  }
+
   html {
+    /* Jumps (anchors, focus) stop below the sticky header. */
+    scroll-padding-top: calc(var(--header-height) + 1rem);
     font-family: var(--font-sans);
     background-color: var(--color-canvas);
     color: var(--color-ink);
@@ -132,10 +171,26 @@
   }
 }
 
+/*
+ * Used only under reduced motion (below). Defined outside @theme, because
+ * Tailwind only keeps @theme keyframes that a theme animation refers to.
+ */
+@keyframes spotlight-still {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 /* Respect reduced motion: the rise and fade animations are switched off. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --animate-rise: none;
     --animate-fade: none;
+    /* No pulsing: the highlight just stays for a moment. */
+    --animate-spotlight: spotlight-still 3.2s linear forwards;
   }
 }

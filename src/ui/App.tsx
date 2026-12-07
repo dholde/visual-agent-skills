@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
-import { Placeholder } from "./components/Placeholder";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { type TabItem, Tabs } from "./components/Tabs";
-import { loadReview } from "./data";
+import { loadDiff, loadReview } from "./data";
+import { DiffPage } from "./diff/DiffPage";
 import { assignLabelTones } from "./labels";
 import { OverviewPage } from "./overview/OverviewPage";
+import { TourPage } from "./tour/TourPage";
 
 type TabId = "overview" | "tour" | "diff";
 
@@ -15,6 +16,7 @@ const TABS: readonly TabItem<TabId>[] = [
 
 export function App() {
   const review = useMemo(loadReview, []);
+  const files = useMemo(loadDiff, []);
   const tones = useMemo(() => assignLabelTones(review.labels), [review]);
   const [tab, setTab] = useState<TabId>("overview");
   const [stepId, setStepId] = useState<string | undefined>(review.steps[0]?.id);
@@ -24,43 +26,85 @@ export function App() {
     setTab("tour");
   };
 
-  const stepIndex = review.steps.findIndex((step) => step.id === stepId);
-  const step = review.steps[stepIndex];
+  const header = useRef<HTMLElement>(null);
+  const scrolled = useScrolled();
+  useHeaderHeight(header);
+
+  // Code needs room: the tour and the diff use a wider page than the overview.
+  const width = tab === "overview" ? "max-w-5xl" : "max-w-7xl";
+  // The tour ends in its sticky step navigation, so it needs less room below.
+  const bottom = tab === "tour" ? "pb-6" : "pb-24";
 
   return (
-    <div className="mx-auto max-w-5xl px-6 pt-8 pb-24 sm:px-10">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <Tabs items={TABS} active={tab} onChange={setTab} />
-        <p className="font-mono text-caption text-ink-muted">
-          <span className="text-ink-soft">{review.change.branch}</span>
-          <span aria-hidden="true"> → </span>
-          <span className="sr-only"> into </span>
-          {review.change.base}
-        </p>
+    <>
+      <header
+        ref={header}
+        className={`sticky top-0 z-30 border-b bg-canvas/85 backdrop-blur-md transition-colors duration-200 ${
+          scrolled ? "border-hairline" : "border-transparent"
+        }`}
+      >
+        <div
+          className={`mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-4 sm:px-10 ${width}`}
+        >
+          <Tabs items={TABS} active={tab} onChange={setTab} />
+          <p className="font-mono text-caption text-ink-muted">
+            <span className="text-ink-soft">{review.change.branch}</span>
+            <span aria-hidden="true"> → </span>
+            <span className="sr-only"> into </span>
+            {review.change.base}
+          </p>
+        </div>
       </header>
 
-      <main
-        key={tab}
-        id={`panel-${tab}`}
-        role="tabpanel"
-        aria-labelledby={`tab-${tab}`}
-        className="mt-12 animate-fade"
-      >
-        {tab === "overview" && <OverviewPage review={review} tones={tones} onOpenStep={openStep} />}
-        {tab === "tour" && (
-          <Placeholder
-            kicker={step ? `Step ${stepIndex + 1} of ${review.steps.length}` : "Semantic tour"}
-            title={step?.title ?? "Semantic tour"}
-          >
-            The step-by-step view with explanations and code comes next.
-          </Placeholder>
-        )}
-        {tab === "diff" && (
-          <Placeholder kicker="Diff" title="Full diff">
-            The complete diff of the change will be shown here.
-          </Placeholder>
-        )}
-      </main>
-    </div>
+      <div className={`mx-auto px-6 sm:px-10 ${width} ${bottom}`}>
+        <main
+          key={tab}
+          id={`panel-${tab}`}
+          role="tabpanel"
+          aria-labelledby={`tab-${tab}`}
+          className="mt-8 animate-fade"
+        >
+          {tab === "overview" && (
+            <OverviewPage review={review} tones={tones} onOpenStep={openStep} />
+          )}
+          {tab === "tour" && (
+            <TourPage
+              review={review}
+              files={files}
+              tones={tones}
+              stepId={stepId}
+              onStepChange={setStepId}
+              onFinish={() => setTab("overview")}
+            />
+          )}
+          {tab === "diff" && <DiffPage files={files} />}
+        </main>
+      </div>
+    </>
   );
+}
+
+/** True once the page is scrolled, so the sticky header can show its border. */
+function useScrolled(): boolean {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 0);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+  return scrolled;
+}
+
+/** Keeps `--header-height` equal to the header's height (it wraps on narrow screens). */
+function useHeaderHeight(header: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const element = header.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--header-height", `${element.offsetHeight}px`);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [header]);
 }

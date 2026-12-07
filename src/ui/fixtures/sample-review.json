@@ -1,7 +1,7 @@
 {
   "schemaVersion": 0,
   "change": {
-    "title": "Add server and database connection config",
+    "title": "Add server and database config and serve data from the database",
     "branch": "feature/db-config",
     "base": "main"
   },
@@ -15,6 +15,16 @@
       "id": "connection",
       "name": "connection",
       "description": "Code that reads the configuration and opens connections"
+    },
+    {
+      "id": "storage",
+      "name": "storage",
+      "description": "Repositories and SQL queries for users and todos"
+    },
+    {
+      "id": "tests",
+      "name": "tests",
+      "description": "Automated tests"
     }
   ],
   "summary": [
@@ -25,32 +35,232 @@
     {
       "text": "Implements reading the configuration from config to establish the connection.",
       "labels": ["connection"]
+    },
+    {
+      "text": "Moves users and todos from memory into the database, behind small repositories.",
+      "labels": ["storage"]
+    },
+    {
+      "text": "Covers the config loading with tests.",
+      "labels": ["tests"]
     }
   ],
   "steps": [
     {
       "id": "add-server-connection-config",
       "title": "Add server connection config",
-      "summary": "Adds the connection config for the SQL database to the config file. Credentials go into .env.example as a template.",
-      "labels": ["config"]
+      "summary": "Adds the server host and port to the config. The values go into .env.example as a template, and AGENTS.md explains them.",
+      "before": "Host and port were hard-coded in src/defaults.ts.",
+      "after": "Host and port come from SERVER_HOST and SERVER_PORT, listed in .env.example and documented in AGENTS.md.",
+      "labels": ["config"],
+      "anchors": [
+        {
+          "file": ".env.example",
+          "lines": {
+            "start": 1,
+            "end": 3
+          },
+          "note": "Server host and port as a template for the local .env file."
+        },
+        {
+          "file": "src/config.ts",
+          "lines": {
+            "start": 1,
+            "end": 4
+          },
+          "note": "The shape of the server config."
+        },
+        {
+          "file": "src/config.ts",
+          "lines": {
+            "start": 18,
+            "end": 23
+          },
+          "note": "Reads SERVER_HOST and SERVER_PORT, falling back to the old local defaults."
+        },
+        {
+          "file": "AGENTS.md",
+          "lines": {
+            "start": 5,
+            "end": 8
+          },
+          "note": "Tells contributors to create .env and where the variables are defined."
+        }
+      ]
     },
     {
       "id": "add-database-config",
       "title": "Add database config",
       "summary": "Adds database settings such as pool size and timeouts next to the server connection.",
-      "labels": ["config"]
+      "before": "There were no database settings.",
+      "after": "DATABASE_URL is required; pool size and timeout are optional with defaults.",
+      "labels": ["config"],
+      "anchors": [
+        {
+          "file": ".env.example",
+          "lines": {
+            "start": 5,
+            "end": 8
+          },
+          "note": "Database URL, pool size and timeout as a template."
+        },
+        {
+          "file": "src/config.ts",
+          "lines": {
+            "start": 6,
+            "end": 16
+          },
+          "note": "The database config shape and a helper that fails on a missing required variable."
+        },
+        {
+          "file": "src/config.ts",
+          "lines": {
+            "start": 25,
+            "end": 31
+          },
+          "note": "DATABASE_URL is required; pool size and timeout have defaults."
+        }
+      ]
     },
     {
       "id": "read-server-config-and-connect",
       "title": "Read server config & connect",
       "summary": "Loads the server config at startup and opens the server connection with it.",
-      "labels": ["connection"]
+      "before": "start() listened on HOST and PORT from src/defaults.ts.",
+      "after": "start() loads the server config at startup and listens on the configured host and port.",
+      "labels": ["connection"],
+      "anchors": [
+        {
+          "file": "src/server.ts",
+          "lines": {
+            "start": 1,
+            "end": 22
+          },
+          "note": "Imports the config loaders and starts the server with the loaded host and port."
+        },
+        {
+          "file": "src/defaults.ts",
+          "note": "The hard-coded defaults are removed; src/config.ts owns them now."
+        }
+      ]
     },
     {
       "id": "connect-database",
       "title": "Connect database",
       "summary": "Uses the database config to open a connection pool and checks it once on startup.",
-      "labels": ["connection"]
+      "before": "The server had no database connection.",
+      "after": "The server connects to the database on startup and hands the pool to every request.",
+      "labels": ["connection"],
+      "anchors": [
+        {
+          "file": "src/db.ts",
+          "note": "Opens the pool and runs one query, so a bad config fails at startup."
+        },
+        {
+          "file": "src/server.ts",
+          "lines": {
+            "start": 20,
+            "end": 21
+          },
+          "note": "Connects before the server listens and passes the pool to the request handler."
+        }
+      ]
+    },
+    {
+      "id": "add-repositories",
+      "title": "Add user and todo repositories",
+      "summary": "Adds UserRepository and TodoRepository, which run the SQL queries and turn database rows into typed objects.",
+      "before": "Users and todos lived in arrays in src/routes.ts and were lost on every restart.",
+      "after": "Users and todos are read from and written to the users and todos tables.",
+      "labels": ["storage"],
+      "anchors": [
+        {
+          "file": "src/repositories.ts",
+          "lines": {
+            "start": 1,
+            "end": 48
+          },
+          "note": "The types the app works with, the row shapes from the database, and the mapping between them."
+        },
+        {
+          "file": "src/repositories.ts",
+          "lines": {
+            "start": 50,
+            "end": 126
+          },
+          "note": "One class per table; every query takes its values as parameters, never as text."
+        }
+      ]
+    },
+    {
+      "id": "serve-requests-from-database",
+      "title": "Serve requests from the database",
+      "summary": "The request handlers use the repositories instead of the in-memory arrays, and the health check now includes the database.",
+      "before": "Handlers read and changed the in-memory arrays; /health always answered ok.",
+      "after": "Handlers await the repositories, errors answer 500 instead of crashing, and /health reports the database state without error details.",
+      "labels": ["connection", "storage"],
+      "anchors": [
+        {
+          "file": "src/routes.ts",
+          "lines": {
+            "start": 1,
+            "end": 8
+          },
+          "note": "Replaces the in-memory data with the two repositories."
+        },
+        {
+          "file": "src/routes.ts",
+          "lines": {
+            "start": 28,
+            "end": 58
+          },
+          "note": "Listing users and todos and creating todos now await their repository call."
+        },
+        {
+          "file": "src/routes.ts",
+          "lines": {
+            "start": 60,
+            "end": 67
+          },
+          "note": "Completing a todo no longer receives the current user, so the ownership check that was here is gone."
+        },
+        {
+          "file": "src/repositories.ts",
+          "lines": {
+            "start": 102,
+            "end": 109
+          },
+          "note": "The update filters by the todo id only, not by its owner."
+        },
+        {
+          "file": "src/routes.ts",
+          "lines": {
+            "start": 69,
+            "end": 110
+          },
+          "note": "The health check queries the database and hides error details; failing requests are logged and answered with 500."
+        }
+      ],
+      "concerns": [
+        {
+          "text": "Any logged-in user can complete any other user's todo by guessing its id. Before this change, completeTodo only matched todos of the current user; now neither the handler nor TodoRepository.complete checks the owner. Pass the current user through and add \"and user_id = $2\" to the update.",
+          "anchor": 2
+        }
+      ]
+    },
+    {
+      "id": "test-config-loading",
+      "title": "Test the config loading",
+      "summary": "Adds tests for the defaults, the environment variables and the missing DATABASE_URL error.",
+      "before": "The config loading had no tests.",
+      "after": "Defaults, overrides and the required DATABASE_URL are covered.",
+      "labels": ["tests", "config"],
+      "anchors": [
+        {
+          "file": "test/config.test.ts",
+          "note": "Each test sets the environment, loads the config and restores the environment afterwards."
+        }
+      ]
     }
   ]
 }
