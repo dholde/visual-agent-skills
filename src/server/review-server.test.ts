@@ -224,6 +224,39 @@ describe("the review server", () => {
 
     expect(JSON.parse(next.body)).toMatchObject({ kind: "question", id: "q-1" });
   });
+
+  it("sends the finished review to the agent and reopens it on a later change", async () => {
+    const { root, review } = repoWithReview();
+    running = await startReviewServer({ root, branch: "feature/x", review });
+    const headers = { authorization: `Bearer ${running.token}` };
+    const put = (path: string, body: unknown) =>
+      rawRequest(running?.port ?? 0, { method: "PUT", path, headers, body: JSON.stringify(body) });
+
+    await put("/api/session/steps/add-database-config/tests", {
+      checked: false,
+      comment: "Test the NaN case.",
+    });
+    const finished = await rawRequest(running.port, {
+      method: "POST",
+      path: "/api/finish",
+      headers,
+    });
+    expect(JSON.parse(finished.body).finishedAt).toEqual(expect.any(String));
+
+    const next = JSON.parse(
+      (await rawRequest(running.port, { path: "/api/agent/next?timeout=1&fresh=1", headers })).body,
+    );
+    expect(next.kind).toBe("review");
+    expect(next.summary).toContain(
+      '- Step 2 · Add database config · Test coverage: "Test the NaN case."',
+    );
+
+    const reopened = await put("/api/session/steps/add-database-config/tests", {
+      checked: true,
+      comment: "Test the NaN case.",
+    });
+    expect(JSON.parse(reopened.body).finishedAt).toBeUndefined();
+  });
 });
 
 /** Reads the server's event stream in the background. */

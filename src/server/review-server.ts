@@ -7,6 +7,7 @@ import {
   BoxReviewSchema,
   PositionSchema,
   QuestionSchema,
+  reviewSummary,
   type Session,
   withBoxReview,
 } from "../shared/session";
@@ -124,7 +125,12 @@ export async function startReviewServer(options: ReviewServerOptions): Promise<R
         const box = parse(BoxIdSchema, params.box);
         const value = parse(BoxReviewSchema, await readJson(req));
         const stepId = params.stepId ?? "";
-        return change((s) => ({ ...s, steps: withBoxReview(s.steps, stepId, box, value) }));
+        // A change after finishing reopens the review.
+        return change((s) => ({
+          ...s,
+          steps: withBoxReview(s.steps, stepId, box, value),
+          finishedAt: undefined,
+        }));
       },
     },
     {
@@ -171,11 +177,24 @@ export async function startReviewServer(options: ReviewServerOptions): Promise<R
           fresh: url.searchParams.get("fresh") === "1",
           name: url.searchParams.get("agent") ?? undefined,
         });
+        if (result.kind === "review") {
+          const review = await loadReview(options.review);
+          return { ...result, summary: reviewSummary(review, session.current) };
+        }
         if (result.kind !== "question") return result;
         const entry = session.current.chat.find((other) => other.id === result.id);
         if (!entry) return { kind: "idle" };
         const review = await loadReview(options.review);
         return { ...result, prompt: questionPrompt(review, session.current.chat, entry) };
+      },
+    },
+    {
+      method: "POST",
+      path: "/api/finish",
+      handler: async () => {
+        const updated = await change((s) => ({ ...s, finishedAt: new Date().toISOString() }));
+        channel.push({ kind: "review" });
+        return updated;
       },
     },
     {

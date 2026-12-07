@@ -72,6 +72,7 @@ test.describe("overview", () => {
       "Add server and database config and serve data from the database",
     );
     await expect(overview.getByRole("heading", { level: 2 })).toHaveText([
+      "Your review",
       "Summary",
       "Motivation",
       "What changed",

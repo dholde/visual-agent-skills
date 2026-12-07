@@ -100,4 +100,40 @@ test.describe("served by vr", () => {
     await expect(drawer).toHaveCount(0);
     await expect(risks.getByRole("button", { name: /Ask the agent/ })).toContainText("· 1");
   });
+
+  test("finishes the review and hands it to the agent", async ({ page, request }) => {
+    const auth = { Authorization: `Bearer ${E2E_TOKEN}` };
+    await page.goto(`/#token=${E2E_TOKEN}`);
+    const finish = page.getByRole("button", { name: "Finish review" });
+    await expect(finish).toBeDisabled();
+
+    // Review every part of every step through the API, with one open point.
+    const review = await (await request.get("/api/review", { headers: auth })).json();
+    for (const step of review.steps as { id: string }[]) {
+      for (const box of ["what", "why", "risks", "tests"]) {
+        const open = step.id === "add-database-config" && box === "tests";
+        await request.put(`/api/session/steps/${step.id}/${box}`, {
+          headers: auth,
+          data: open
+            ? { checked: false, comment: "Test a non-numeric pool size." }
+            : { checked: true, comment: "" },
+        });
+      }
+    }
+    await page.reload();
+
+    await expect(page.getByRole("region", { name: "Your review" })).toContainText(
+      "6 of 7 steps reviewed · 1 open point",
+    );
+    await finish.click();
+    await page.getByRole("button", { name: "Send to the agent" }).click();
+    await expect(page.getByText("Review sent to the agent")).toBeVisible();
+
+    const next = await request.get("/api/agent/next?timeout=5&fresh=1", { headers: auth });
+    const event = await next.json();
+    expect(event.kind).toBe("review");
+    expect(event.summary).toContain(
+      '- Step 2 · Add database config · Test coverage: "Test a non-numeric pool size."',
+    );
+  });
 });

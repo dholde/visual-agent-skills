@@ -91,7 +91,19 @@ function ReviewApp({ review, session }: ReviewAppProps) {
   const [chat, setChat] = useState<readonly ChatEntry[]>(session?.chat ?? []);
   const [agent, setAgent] = useState<AgentStatus>({ listening: false });
   const [chatAbout, setChatAbout] = useState<{ stepId: string; box: BoxId } | undefined>();
-  useServerEvents({ onSession: (next) => setChat(next.chat), onAgent: setAgent });
+  const [finishedAt, setFinishedAt] = useState<string | undefined>(session?.finishedAt);
+  useServerEvents({
+    onSession: (next) => {
+      setChat(next.chat);
+      setFinishedAt(next.finishedAt);
+    },
+    onAgent: setAgent,
+  });
+
+  const finish = async () => {
+    const updated = SessionSchema.parse(await api("POST", "/api/finish"));
+    setFinishedAt(updated.finishedAt);
+  };
 
   const ask = async (stepId: string, box: BoxId, text: string) => {
     const updated = SessionSchema.parse(await api("POST", "/api/questions", { stepId, box, text }));
@@ -156,7 +168,15 @@ function ReviewApp({ review, session }: ReviewAppProps) {
           className="mt-8 animate-fade"
         >
           {tab === "overview" && (
-            <OverviewPage review={review} tones={tones} onOpenStep={openStep} />
+            <OverviewPage
+              review={review}
+              tones={tones}
+              onOpenStep={openStep}
+              reviews={reviews}
+              chat={chat}
+              finishedAt={finishedAt}
+              onFinish={token ? finish : undefined}
+            />
           )}
           {tab === "tour" && (
             <TourPage

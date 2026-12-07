@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Review } from "./review";
 
 /**
  * The reviewer's work on a review: `.visual-review/<branch>/session.json`,
@@ -62,6 +63,8 @@ export const SessionSchema = z.object({
   steps: StepReviewsSchema.default({}),
   /** The conversation with the agent, oldest first (docs/decisions.md #4, #8). */
   chat: z.array(ChatEntrySchema).default([]),
+  /** When the reviewer sent the finished review to the agent; cleared by any later change. */
+  finishedAt: z.string().optional(),
 });
 
 export type Session = z.infer<typeof SessionSchema>;
@@ -133,4 +136,82 @@ export function stepStatus(reviews: StepReviews, stepId: string): StepStatus {
 /** "1 open point", "2 open points". */
 export function openPointsText(count: number): string {
   return `${count} open ${count === 1 ? "point" : "points"}`;
+}
+
+/** Where the reviewer stands with the whole review. */
+export interface Progress {
+  reviewed: number;
+  open: number;
+  inProgress: number;
+  openPoints: number;
+  total: number;
+  /** Every step is reviewed or has open points: the review can be sent. */
+  complete: boolean;
+}
+
+export function progress(review: Review, reviews: StepReviews): Progress {
+  const statuses = review.steps.map((step) => stepStatus(reviews, step.id));
+  const count = (state: StepState) => statuses.filter((status) => status.state === state).length;
+  return {
+    reviewed: count("reviewed"),
+    open: count("open"),
+    inProgress: count("in-progress"),
+    openPoints: statuses.reduce((sum, status) => sum + status.openPoints, 0),
+    total: statuses.length,
+    complete: count("in-progress") === 0,
+  };
+}
+
+/**
+ * The finished review as text for the agent (what `vr wait` prints after
+ * `review`): the open points with their comments, notes on approved parts,
+ * questions still open, and what to do next.
+ */
+export function reviewSummary(review: Review, session: Session): string {
+  const { steps: reviews, chat } = session;
+  const done = progress(review, reviews);
+  const label = (stepId: string, box: BoxId) => {
+    const index = review.steps.findIndex((step) => step.id === stepId);
+    const title = review.steps[index]?.title ?? stepId;
+    return `Step ${index + 1} · ${title} · ${BOX_TITLES[box]}`;
+  };
+  const quote = (text: string) => `"${text.trim().replace(/\s*\n\s*/g, " ")}"`;
+
+  const openPoints: string[] = [];
+  const notes: string[] = [];
+  for (const step of review.steps) {
+    for (const box of BOX_IDS) {
+      const value = boxReview(reviews, step.id, box);
+      if (isOpenPoint(value)) openPoints.push(`- ${label(step.id, box)}: ${quote(value.comment)}`);
+      else if (value.checked && value.comment.trim()) {
+        notes.push(`- ${label(step.id, box)}: ${quote(value.comment)}`);
+      }
+    }
+  }
+  const notReviewed = review.steps
+    .filter((step) => stepStatus(reviews, step.id).state === "in-progress")
+    .map((step) => `- Step ${review.steps.indexOf(step) + 1} · ${step.title}`);
+  const unanswered = chat
+    .filter((entry) => entry.answer === undefined)
+    .map((entry) => `- ${entry.id} · ${label(entry.stepId, entry.box)}: ${quote(entry.question)}`);
+
+  const lines = [
+    `The reviewer finished the visual review of "${review.title}".`,
+    "",
+    `Steps: ${done.reviewed} of ${done.total} reviewed, ${done.open} with open points.`,
+  ];
+  const section = (title: string, items: string[]) => {
+    if (items.length > 0) lines.push("", title, ...items);
+  };
+  section("Open points (the reviewer did not approve these parts):", openPoints);
+  section("Notes on approved parts:", notes);
+  section("Not reviewed yet:", notReviewed);
+  section("Questions still without an answer:", unanswered);
+  lines.push(
+    "",
+    openPoints.length > 0
+      ? "Next: treat the open points like review comments from the user. Address them, or explain why not, and tell the user what you did."
+      : "Next: there are no open points. Tell the user the review is complete.",
+  );
+  return lines.join("\n");
 }
