@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import type { Review } from "../shared/review";
 import { type TabItem, Tabs } from "./components/Tabs";
 import { loadReview, reviewFiles } from "./data";
 import { DiffPage } from "./diff/DiffPage";
@@ -15,8 +16,46 @@ const TABS: readonly TabItem<TabId>[] = [
   { id: "diff", label: "Diff" },
 ];
 
+type Loaded =
+  | { state: "loading" }
+  | { state: "ready"; review: Review }
+  | { state: "error"; message: string };
+
+/** Loads the review, then shows it. */
 export function App() {
-  const review = useMemo(loadReview, []);
+  const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
+
+  useEffect(() => {
+    loadReview().then(
+      (review) => setLoaded({ state: "ready", review }),
+      (error: unknown) =>
+        setLoaded({
+          state: "error",
+          message: error instanceof Error ? error.message : String(error),
+        }),
+    );
+  }, []);
+
+  if (loaded.state === "ready") return <ReviewApp review={loaded.review} />;
+  return (
+    <main className="mx-auto grid min-h-screen max-w-xl place-items-center px-6">
+      {loaded.state === "loading" ? (
+        <p className="animate-fade font-mono text-eyebrow text-ink-muted uppercase">
+          Loading the review…
+        </p>
+      ) : (
+        <div role="alert" className="animate-fade">
+          <p className="font-mono text-eyebrow text-accent-ember uppercase">
+            Could not load the review
+          </p>
+          <p className="mt-3 text-body text-ink-soft">{loaded.message}</p>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function ReviewApp({ review }: { review: Review }) {
   const files = useMemo(() => reviewFiles(review), [review]);
   const tones = useMemo(() => assignLabelTones(review.labels), [review]);
   const [tab, setTab] = useState<TabId>("overview");

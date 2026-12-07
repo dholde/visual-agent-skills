@@ -1,28 +1,21 @@
-import { assembleReview } from "../shared/build";
 import { type DiffFile, parseDiff } from "../shared/diff";
-import { DraftSchema, type Review, ReviewSchema } from "../shared/review";
-import sampleDiff from "./fixtures/sample.diff?raw";
-import sampleDraft from "./fixtures/sample-draft.json";
+import { type Review, ReviewSchema } from "../shared/review";
+import { api, token } from "./api";
 
 /**
- * The facts `vr build` would take from git for the sample: the throwaway repo
- * the sample diff was made in, and the SHA-256 of `sample.diff`.
+ * Loads the review to show: from the local server when the page was opened
+ * by `vr serve`, otherwise (only in `npm run dev`) the bundled sample
+ * (docs/decisions.md #35).
  */
-export const sampleFacts = {
-  branch: "feature/db-config",
-  base: "main",
-  baseCommit: "a693e9dc8b95f7dd465ac2e4bc9e340d38bbbbf3",
-  headCommit: "895253736d065f8b74e785bbb9c15caa8694733e",
-  fingerprint: "sha256:c4af5f4abec40521806d87802d44deec469682739c41702723c7b40d93e6e2c6",
-};
-
-/**
- * Loads the review to show. For now this is the sample draft, assembled the
- * way `vr build` will do it; later the local server provides review.json.
- */
-export function loadReview(): Review {
-  const draft = DraftSchema.parse(sampleDraft);
-  return ReviewSchema.parse(assembleReview(draft, sampleDiff, sampleFacts, "2026-12-07T12:00:00Z"));
+export async function loadReview(): Promise<Review> {
+  if (token) return ReviewSchema.parse(await api("GET", "/api/review"));
+  if (import.meta.env.DEV) {
+    const { sampleReview } = await import("./fixtures/sample");
+    return sampleReview();
+  }
+  throw new Error(
+    'This page needs the address that "vr serve" printed: it carries the access token.',
+  );
 }
 
 /** The files of the review's diff, parsed for the code views. */

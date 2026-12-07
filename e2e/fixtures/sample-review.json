@@ -1,0 +1,454 @@
+{
+  "schemaVersion": 1,
+  "author": {
+    "agent": "Claude Code",
+    "model": "claude-opus-5-5"
+  },
+  "title": "Add server and database config and serve data from the database",
+  "summary": "Users and todos move from in-memory arrays into a PostgreSQL database. The server and database settings now come from environment variables instead of hard-coded values.",
+  "motivation": {
+    "text": "Users and todos lived in memory, so every restart lost them, and host and port were hard-coded. The app needs persistent storage and settings that differ per environment.",
+    "inferred": true
+  },
+  "labels": [
+    {
+      "id": "config",
+      "name": "config",
+      "description": "Configuration files and templates"
+    },
+    {
+      "id": "connection",
+      "name": "connection",
+      "description": "Code that reads the configuration and opens connections"
+    },
+    {
+      "id": "storage",
+      "name": "storage",
+      "description": "Repositories and SQL queries for users and todos"
+    },
+    {
+      "id": "tests",
+      "name": "tests",
+      "description": "Automated tests"
+    }
+  ],
+  "changes": [
+    {
+      "text": "Adds configuration for server connections and storage.",
+      "labels": ["config"]
+    },
+    {
+      "text": "Implements reading the configuration from config to establish the connection.",
+      "labels": ["connection"]
+    },
+    {
+      "text": "Moves users and todos from memory into the database, behind small repositories.",
+      "labels": ["storage"]
+    },
+    {
+      "text": "Covers the config loading with tests.",
+      "labels": ["tests"]
+    }
+  ],
+  "risks": [
+    {
+      "text": "Existing deployments must set DATABASE_URL before upgrading; without it the server refuses to start."
+    },
+    {
+      "text": "Data in the old in-memory arrays is not migrated; the database starts empty."
+    }
+  ],
+  "diagram": {
+    "title": "How the server starts and answers a request",
+    "nodes": [
+      {
+        "id": "start",
+        "label": "start()",
+        "change": "modified",
+        "step": "read-server-config-and-connect"
+      },
+      {
+        "id": "load-server-config",
+        "label": "loadServerConfig()",
+        "change": "added",
+        "step": "add-server-connection-config"
+      },
+      {
+        "id": "load-database-config",
+        "label": "loadDatabaseConfig()",
+        "change": "added",
+        "step": "add-database-config"
+      },
+      {
+        "id": "connect-database",
+        "label": "connectDatabase()",
+        "change": "added",
+        "step": "connect-database"
+      },
+      {
+        "id": "handle-request",
+        "label": "handleRequest()",
+        "change": "modified",
+        "step": "serve-requests-from-database"
+      },
+      {
+        "id": "repositories",
+        "label": "TodoRepository / UserRepository",
+        "change": "added",
+        "step": "add-repositories"
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "load-server-config",
+        "label": "host, port"
+      },
+      {
+        "from": "start",
+        "to": "load-database-config",
+        "label": "database settings"
+      },
+      {
+        "from": "start",
+        "to": "connect-database",
+        "label": "DatabaseConfig"
+      },
+      {
+        "from": "start",
+        "to": "handle-request",
+        "label": "pool"
+      },
+      {
+        "from": "handle-request",
+        "to": "repositories",
+        "label": "ids, new todos"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "add-server-connection-config",
+      "title": "Add server connection config",
+      "summary": "Adds the server host and port to the config. The values go into .env.example as a template, and AGENTS.md explains them.",
+      "before": "Host and port were hard-coded in src/defaults.ts.",
+      "after": "Host and port come from SERVER_HOST and SERVER_PORT, listed in .env.example and documented in AGENTS.md.",
+      "why": "Hard-coded host and port only fit one machine; every deployment needs to set its own.",
+      "testCoverage": {
+        "verdict": "sufficient",
+        "text": "test/config.test.ts checks the defaults and that SERVER_HOST and SERVER_PORT override them. That covers everything loadServerConfig() does."
+      },
+      "labels": ["config"],
+      "anchors": [
+        {
+          "file": ".env.example",
+          "lines": {
+            "start": 1,
+            "end": 3
+          },
+          "note": "Server host and port as a template for the local .env file."
+        },
+        {
+          "file": "src/config.ts",
+          "lines": {
+            "start": 1,
+            "end": 4
+          },
+          "note": "The shape of the server config."
+        },
+        {
+          "file": "src/config.ts",
+          "lines": {
+            "start": 18,
+            "end": 23
+          },
+          "note": "Reads SERVER_HOST and SERVER_PORT, falling back to the old local defaults."
+        },
+        {
+          "file": "AGENTS.md",
+          "lines": {
+            "start": 5,
+            "end": 8
+          },
+          "note": "Tells contributors to create .env and where the variables are defined."
+        }
+      ],
+      "risks": []
+    },
+    {
+      "id": "add-database-config",
+      "title": "Add database config",
+      "summary": "Adds database settings such as pool size and timeouts next to the server connection.",
+      "before": "There were no database settings.",
+      "after": "DATABASE_URL is required; pool size and timeout are optional with defaults.",
+      "why": "The app is about to store its data in a database and needs to know where it is and how many connections it may open.",
+      "testCoverage": {
+        "verdict": "insufficient",
+        "text": "The required DATABASE_URL, the defaults and the overrides are tested. A non-numeric DATABASE_POOL_SIZE or DATABASE_TIMEOUT_MS silently becomes NaN, and no test covers that; a check with a test would catch typos in deployments."
+      },
+      "labels": ["config"],
+      "anchors": [
+        {
+          "file": ".env.example",
+          "lines": {
+            "start": 5,
+            "end": 8
+          },
+          "note": "Database URL, pool size and timeout as a template."
+        },
+        {
+          "file": "src/config.ts",
+          "lines": {
+            "start": 6,
+            "end": 16
+          },
+          "note": "The database config shape and a helper that fails on a missing required variable."
+        },
+        {
+          "file": "src/config.ts",
+          "lines": {
+            "start": 25,
+            "end": 31
+          },
+          "note": "DATABASE_URL is required; pool size and timeout have defaults."
+        }
+      ],
+      "risks": []
+    },
+    {
+      "id": "read-server-config-and-connect",
+      "title": "Read server config & connect",
+      "summary": "Loads the server config at startup and opens the server connection with it.",
+      "before": "start() listened on HOST and PORT from src/defaults.ts.",
+      "after": "start() loads the server config at startup and listens on the configured host and port.",
+      "why": "start() has to use the new config, because the constants in src/defaults.ts are gone.",
+      "testCoverage": {
+        "verdict": "sufficient",
+        "text": "No test starts the server, but this is only wiring: the config functions it calls are tested, and a test here would mostly repeat them."
+      },
+      "labels": ["connection"],
+      "anchors": [
+        {
+          "file": "src/server.ts",
+          "lines": {
+            "start": 1,
+            "end": 22
+          },
+          "note": "Imports the config loaders and starts the server with the loaded host and port."
+        },
+        {
+          "file": "src/defaults.ts",
+          "note": "The hard-coded defaults are removed; src/config.ts owns them now."
+        }
+      ],
+      "risks": []
+    },
+    {
+      "id": "connect-database",
+      "title": "Connect database",
+      "summary": "Uses the database config to open a connection pool and checks it once on startup.",
+      "before": "The server had no database connection.",
+      "after": "The server connects to the database on startup and hands the pool to every request.",
+      "why": "Checking the pool once at startup makes a wrong DATABASE_URL fail right away instead of on the first request.",
+      "testCoverage": {
+        "verdict": "insufficient",
+        "text": "No test covers connectDatabase() or its startup check. It needs a real database, so an integration test against a test database is missing."
+      },
+      "labels": ["connection"],
+      "anchors": [
+        {
+          "file": "src/db.ts",
+          "note": "Opens the pool and runs one query, so a bad config fails at startup."
+        },
+        {
+          "file": "src/server.ts",
+          "lines": {
+            "start": 20,
+            "end": 21
+          },
+          "note": "Connects before the server listens and passes the pool to the request handler."
+        }
+      ],
+      "risks": []
+    },
+    {
+      "id": "add-repositories",
+      "title": "Add user and todo repositories",
+      "summary": "Adds UserRepository and TodoRepository, which run the SQL queries and turn database rows into typed objects.",
+      "before": "Users and todos lived in arrays in src/routes.ts and were lost on every restart.",
+      "after": "Users and todos are read from and written to the users and todos tables.",
+      "why": "Keeping the SQL in two small classes keeps the request handlers free of queries and lets the queries be tested on their own.",
+      "testCoverage": {
+        "verdict": "insufficient",
+        "text": "No test runs the queries or the row mapping in toUser() and toTodo(). They are the core of this change and should be tested against a test database."
+      },
+      "labels": ["storage"],
+      "anchors": [
+        {
+          "file": "src/repositories.ts",
+          "lines": {
+            "start": 1,
+            "end": 48
+          },
+          "note": "The types the app works with, the row shapes from the database, and the mapping between them."
+        },
+        {
+          "file": "src/repositories.ts",
+          "lines": {
+            "start": 50,
+            "end": 126
+          },
+          "note": "One class per table; every query takes its values as parameters, never as text."
+        }
+      ],
+      "risks": []
+    },
+    {
+      "id": "serve-requests-from-database",
+      "title": "Serve requests from the database",
+      "summary": "The request handlers use the repositories instead of the in-memory arrays, and the health check now includes the database.",
+      "before": "Handlers read and changed the in-memory arrays; /health always answered ok.",
+      "after": "Handlers await the repositories, errors answer 500 instead of crashing, and /health reports the database state without error details.",
+      "why": "The handlers must go through the repositories so that data survives a restart.",
+      "testCoverage": {
+        "verdict": "insufficient",
+        "text": "No test covers the request handlers. Above all, nothing checks that users can only complete their own todos, which this change broke (see Risks). Given the security impact, that test is needed before merging."
+      },
+      "labels": ["connection", "storage"],
+      "anchors": [
+        {
+          "file": "src/routes.ts",
+          "lines": {
+            "start": 1,
+            "end": 8
+          },
+          "note": "Replaces the in-memory data with the two repositories."
+        },
+        {
+          "file": "src/routes.ts",
+          "lines": {
+            "start": 28,
+            "end": 58
+          },
+          "note": "Listing users and todos and creating todos now await their repository call."
+        },
+        {
+          "file": "src/routes.ts",
+          "lines": {
+            "start": 60,
+            "end": 67
+          },
+          "note": "Completing a todo no longer receives the current user, so the ownership check that was here is gone."
+        },
+        {
+          "file": "src/repositories.ts",
+          "lines": {
+            "start": 102,
+            "end": 109
+          },
+          "note": "The update filters by the todo id only, not by its owner."
+        },
+        {
+          "file": "src/routes.ts",
+          "lines": {
+            "start": 69,
+            "end": 110
+          },
+          "note": "The health check queries the database and hides error details; failing requests are logged and answered with 500."
+        }
+      ],
+      "risks": [
+        {
+          "text": "Any logged-in user can complete any other user's todo by guessing its id. Before this change, completeTodo only matched todos of the current user; now neither the handler nor TodoRepository.complete checks the owner. Pass the current user through and add \"and user_id = $2\" to the update.",
+          "anchor": 2
+        }
+      ]
+    },
+    {
+      "id": "test-config-loading",
+      "title": "Test the config loading",
+      "summary": "Adds tests for the defaults, the environment variables and the missing DATABASE_URL error.",
+      "before": "The config loading had no tests.",
+      "after": "Defaults, overrides and the required DATABASE_URL are covered.",
+      "why": "The config decides whether the server starts at all, so its defaults and the required DATABASE_URL must not break unnoticed.",
+      "testCoverage": {
+        "verdict": "not-applicable",
+        "text": "This step is the tests themselves; whether they are enough is assessed on the config steps."
+      },
+      "labels": ["tests", "config"],
+      "anchors": [
+        {
+          "file": "test/config.test.ts",
+          "note": "Each test sets the environment, loads the config and restores the environment afterwards."
+        }
+      ],
+      "risks": []
+    }
+  ],
+  "notReviewed": [],
+  "change": {
+    "branch": "feature/db-config",
+    "base": "main",
+    "baseCommit": "a693e9dc8b95f7dd465ac2e4bc9e340d38bbbbf3",
+    "headCommit": "895253736d065f8b74e785bbb9c15caa8694733e",
+    "fingerprint": "sha256:c4af5f4abec40521806d87802d44deec469682739c41702723c7b40d93e6e2c6"
+  },
+  "createdAt": "2026-12-07T12:00:00Z",
+  "files": [
+    {
+      "path": ".env.example",
+      "status": "added",
+      "additions": 8,
+      "deletions": 0
+    },
+    {
+      "path": "AGENTS.md",
+      "status": "modified",
+      "additions": 4,
+      "deletions": 1
+    },
+    {
+      "path": "src/config.ts",
+      "status": "added",
+      "additions": 31,
+      "deletions": 0
+    },
+    {
+      "path": "src/db.ts",
+      "status": "added",
+      "additions": 13,
+      "deletions": 0
+    },
+    {
+      "path": "src/defaults.ts",
+      "status": "deleted",
+      "additions": 0,
+      "deletions": 2
+    },
+    {
+      "path": "src/repositories.ts",
+      "status": "added",
+      "additions": 126,
+      "deletions": 0
+    },
+    {
+      "path": "src/routes.ts",
+      "status": "modified",
+      "additions": 54,
+      "deletions": 55
+    },
+    {
+      "path": "src/server.ts",
+      "status": "modified",
+      "additions": 8,
+      "deletions": 5
+    },
+    {
+      "path": "test/config.test.ts",
+      "status": "added",
+      "additions": 52,
+      "deletions": 0
+    }
+  ],
+  "diff": "diff --git a/.env.example b/.env.example\nnew file mode 100644\nindex 0000000..fcb5aeb\n--- /dev/null\n+++ b/.env.example\n@@ -0,0 +1,8 @@\n+# Server\n+SERVER_HOST=127.0.0.1\n+SERVER_PORT=3000\n+\n+# Database\n+DATABASE_URL=postgres://app:app@localhost:5432/app\n+DATABASE_POOL_SIZE=10\n+DATABASE_TIMEOUT_MS=5000\ndiff --git a/AGENTS.md b/AGENTS.md\nindex 5e36571..5f975df 100644\n--- a/AGENTS.md\n+++ b/AGENTS.md\n@@ -2,7 +2,10 @@\n \n ## Running locally\n \n-Run `npm install`, then `npm start`.\n+Run `npm install`, copy `.env.example` to `.env`, then `npm start`.\n+\n+The server reads the `SERVER_*` variables and the database the `DATABASE_*`\n+variables. Defaults and required values are defined in `src/config.ts`.\n \n ## Tests\n \ndiff --git a/src/config.ts b/src/config.ts\nnew file mode 100644\nindex 0000000..cf91aa0\n--- /dev/null\n+++ b/src/config.ts\n@@ -0,0 +1,31 @@\n+export interface ServerConfig {\n+  host: string;\n+  port: number;\n+}\n+\n+export interface DatabaseConfig {\n+  url: string;\n+  poolSize: number;\n+  timeoutMs: number;\n+}\n+\n+function required(name: string): string {\n+  const value = process.env[name];\n+  if (!value) throw new Error(`Missing environment variable ${name}`);\n+  return value;\n+}\n+\n+export function loadServerConfig(): ServerConfig {\n+  return {\n+    host: process.env.SERVER_HOST ?? \"127.0.0.1\",\n+    port: Number(process.env.SERVER_PORT ?? 3000),\n+  };\n+}\n+\n+export function loadDatabaseConfig(): DatabaseConfig {\n+  return {\n+    url: required(\"DATABASE_URL\"),\n+    poolSize: Number(process.env.DATABASE_POOL_SIZE ?? 10),\n+    timeoutMs: Number(process.env.DATABASE_TIMEOUT_MS ?? 5000),\n+  };\n+}\ndiff --git a/src/db.ts b/src/db.ts\nnew file mode 100644\nindex 0000000..37a6dde\n--- /dev/null\n+++ b/src/db.ts\n@@ -0,0 +1,13 @@\n+import { Pool } from \"pg\";\n+import type { DatabaseConfig } from \"./config\";\n+\n+/** Opens a connection pool and checks it once, so a bad config fails at startup. */\n+export async function connectDatabase(config: DatabaseConfig): Promise<Pool> {\n+  const pool = new Pool({\n+    connectionString: config.url,\n+    max: config.poolSize,\n+    connectionTimeoutMillis: config.timeoutMs,\n+  });\n+  await pool.query(\"select 1\");\n+  return pool;\n+}\ndiff --git a/src/defaults.ts b/src/defaults.ts\ndeleted file mode 100644\nindex b28c2dc..0000000\n--- a/src/defaults.ts\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-export const HOST = \"127.0.0.1\";\n-export const PORT = 3000;\ndiff --git a/src/repositories.ts b/src/repositories.ts\nnew file mode 100644\nindex 0000000..72b38d6\n--- /dev/null\n+++ b/src/repositories.ts\n@@ -0,0 +1,126 @@\n+import type { Pool } from \"pg\";\n+\n+export interface User {\n+  id: number;\n+  name: string;\n+  email: string;\n+  createdAt: Date;\n+}\n+\n+export interface Todo {\n+  id: number;\n+  userId: number;\n+  title: string;\n+  done: boolean;\n+  createdAt: Date;\n+  completedAt: Date | null;\n+}\n+\n+interface UserRow {\n+  id: number;\n+  name: string;\n+  email: string;\n+  created_at: Date;\n+}\n+\n+interface TodoRow {\n+  id: number;\n+  user_id: number;\n+  title: string;\n+  done: boolean;\n+  created_at: Date;\n+  completed_at: Date | null;\n+}\n+\n+function toUser(row: UserRow): User {\n+  return { id: row.id, name: row.name, email: row.email, createdAt: row.created_at };\n+}\n+\n+function toTodo(row: TodoRow): Todo {\n+  return {\n+    id: row.id,\n+    userId: row.user_id,\n+    title: row.title,\n+    done: row.done,\n+    createdAt: row.created_at,\n+    completedAt: row.completed_at,\n+  };\n+}\n+\n+/** Reads users. Writing users is not part of this change. */\n+export class UserRepository {\n+  constructor(private readonly db: Pool) {}\n+\n+  async list(): Promise<User[]> {\n+    const { rows } = await this.db.query<UserRow>(\n+      \"select id, name, email, created_at from users order by name asc\",\n+    );\n+    return rows.map(toUser);\n+  }\n+\n+  async findById(id: number): Promise<User | undefined> {\n+    const { rows } = await this.db.query<UserRow>(\n+      \"select id, name, email, created_at from users where id = $1\",\n+      [id],\n+    );\n+    const row = rows[0];\n+    return row ? toUser(row) : undefined;\n+  }\n+\n+  async findByEmail(email: string): Promise<User | undefined> {\n+    const { rows } = await this.db.query<UserRow>(\n+      \"select id, name, email, created_at from users where lower(email) = lower($1)\",\n+      [email],\n+    );\n+    const row = rows[0];\n+    return row ? toUser(row) : undefined;\n+  }\n+}\n+\n+/** Reads and writes todos; every todo belongs to one user. */\n+export class TodoRepository {\n+  constructor(private readonly db: Pool) {}\n+\n+  async listForUser(userId: number): Promise<Todo[]> {\n+    const { rows } = await this.db.query<TodoRow>(\n+      \"select id, user_id, title, done, created_at, completed_at from todos where user_id = $1 order by done asc, created_at desc\",\n+      [userId],\n+    );\n+    return rows.map(toTodo);\n+  }\n+\n+  async create(userId: number, title: string): Promise<Todo> {\n+    const { rows } = await this.db.query<TodoRow>(\n+      \"insert into todos (user_id, title, done, created_at) values ($1, $2, false, now()) returning id, user_id, title, done, created_at, completed_at\",\n+      [userId, title.trim()],\n+    );\n+    const row = rows[0];\n+    if (!row) throw new Error(\"insert into todos returned no row\");\n+    return toTodo(row);\n+  }\n+\n+  async complete(id: number): Promise<Todo | undefined> {\n+    const { rows } = await this.db.query<TodoRow>(\n+      \"update todos set done = true, completed_at = coalesce(completed_at, now()) where id = $1 returning id, user_id, title, done, created_at, completed_at\",\n+      [id],\n+    );\n+    const row = rows[0];\n+    return row ? toTodo(row) : undefined;\n+  }\n+\n+  async countOpen(userId: number): Promise<number> {\n+    const { rows } = await this.db.query<{ count: string }>(\n+      \"select count(*) from todos where user_id = $1 and done = false\",\n+      [userId],\n+    );\n+    return Number(rows[0]?.count ?? 0);\n+  }\n+\n+  async deleteCompletedBefore(cutoff: Date): Promise<number> {\n+    const result = await this.db.query(\n+      \"delete from todos where done = true and completed_at < $1\",\n+      [cutoff],\n+    );\n+    return result.rowCount ?? 0;\n+  }\n+}\ndiff --git a/src/routes.ts b/src/routes.ts\nindex 2a9b0ac..8cb9d56 100644\n--- a/src/routes.ts\n+++ b/src/routes.ts\n@@ -1,26 +1,12 @@\n import type { IncomingMessage, ServerResponse } from \"node:http\";\n+import type { Pool } from \"pg\";\n+import { TodoRepository, UserRepository } from \"./repositories\";\n \n-interface User {\n-  id: number;\n-  name: string;\n-  email: string;\n+interface Repositories {\n+  users: UserRepository;\n+  todos: TodoRepository;\n }\n \n-interface Todo {\n-  id: number;\n-  userId: number;\n-  title: string;\n-  done: boolean;\n-}\n-\n-// In-memory data until there is a database.\n-const users: User[] = [\n-  { id: 1, name: \"Ada\", email: \"ada@example.com\" },\n-  { id: 2, name: \"Grace\", email: \"grace@example.com\" },\n-];\n-const todos: Todo[] = [];\n-let nextTodoId = 1;\n-\n function sendJson(res: ServerResponse, status: number, body: unknown): void {\n   res.writeHead(status, { \"content-type\": \"application/json\" });\n   res.end(JSON.stringify(body));\n@@ -39,12 +25,12 @@ async function readJson(req: IncomingMessage): Promise<unknown> {\n   return text ? JSON.parse(text) : {};\n }\n \n-function listUsers(res: ServerResponse): void {\n-  sendJson(res, 200, users);\n+async function listUsers(res: ServerResponse, repos: Repositories): Promise<void> {\n+  sendJson(res, 200, await repos.users.list());\n }\n \n-function getUser(res: ServerResponse, id: number): void {\n-  const user = users.find((u) => u.id === id);\n+async function getUser(res: ServerResponse, repos: Repositories, id: number): Promise<void> {\n+  const user = await repos.users.findById(id);\n   if (!user) {\n     sendJson(res, 404, { error: \"user not found\" });\n     return;\n@@ -52,60 +38,73 @@ function getUser(res: ServerResponse, id: number): void {\n   sendJson(res, 200, user);\n }\n \n-function listTodos(res: ServerResponse, userId: number): void {\n-  sendJson(\n-    res,\n-    200,\n-    todos.filter((todo) => todo.userId === userId),\n-  );\n+async function listTodos(res: ServerResponse, repos: Repositories, userId: number): Promise<void> {\n+  sendJson(res, 200, await repos.todos.listForUser(userId));\n }\n \n-async function createTodo(req: IncomingMessage, res: ServerResponse, userId: number): Promise<void> {\n+async function createTodo(\n+  req: IncomingMessage,\n+  res: ServerResponse,\n+  repos: Repositories,\n+  userId: number,\n+): Promise<void> {\n   const body = (await readJson(req)) as { title?: string };\n   if (!body.title) {\n     sendJson(res, 400, { error: \"title is required\" });\n     return;\n   }\n-  const todo: Todo = { id: nextTodoId++, userId, title: body.title, done: false };\n-  todos.push(todo);\n+  const todo = await repos.todos.create(userId, body.title);\n   sendJson(res, 201, todo);\n }\n \n-function completeTodo(res: ServerResponse, userId: number, id: number): void {\n-  // Users may only complete their own todos.\n-  const todo = todos.find((t) => t.id === id && t.userId === userId);\n+async function completeTodo(res: ServerResponse, repos: Repositories, id: number): Promise<void> {\n+  const todo = await repos.todos.complete(id);\n   if (!todo) {\n     sendJson(res, 404, { error: \"todo not found\" });\n     return;\n   }\n-  todo.done = true;\n   sendJson(res, 200, todo);\n }\n \n-function health(res: ServerResponse): void {\n-  sendJson(res, 200, { status: \"ok\" });\n+async function health(res: ServerResponse, db: Pool): Promise<void> {\n+  try {\n+    await db.query(\"select 1\");\n+    sendJson(res, 200, { status: \"ok\", database: \"ok\" });\n+  } catch (error) {\n+    console.error(\"health check: database query failed\", error);\n+    sendJson(res, 503, { status: \"degraded\", database: \"unavailable\" });\n+  }\n }\n \n-export async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {\n+export async function handleRequest(\n+  req: IncomingMessage,\n+  res: ServerResponse,\n+  db: Pool,\n+): Promise<void> {\n+  const repos: Repositories = { users: new UserRepository(db), todos: new TodoRepository(db) };\n   const url = new URL(req.url ?? \"/\", \"http://localhost\");\n   const parts = url.pathname.split(\"/\").filter(Boolean);\n   const method = req.method ?? \"GET\";\n \n-  if (method === \"GET\" && url.pathname === \"/health\") return health(res);\n-  if (method === \"GET\" && url.pathname === \"/users\") return listUsers(res);\n-\n-  if (parts[0] === \"users\" && parts[1]) {\n-    const userId = Number(parts[1]);\n-    if (method === \"GET\" && parts.length === 2) return getUser(res, userId);\n-    if (method === \"GET\" && parts[2] === \"todos\") return listTodos(res, userId);\n-    if (method === \"POST\" && parts[2] === \"todos\") return createTodo(req, res, userId);\n-  }\n-\n-  if (method === \"POST\" && parts[0] === \"todos\" && parts[2] === \"complete\") {\n-    const userId = currentUserId(req);\n-    if (userId === undefined) return sendJson(res, 401, { error: \"login required\" });\n-    return completeTodo(res, userId, Number(parts[1]));\n+  try {\n+    if (method === \"GET\" && url.pathname === \"/health\") return await health(res, db);\n+    if (method === \"GET\" && url.pathname === \"/users\") return await listUsers(res, repos);\n+\n+    if (parts[0] === \"users\" && parts[1]) {\n+      const userId = Number(parts[1]);\n+      if (method === \"GET\" && parts.length === 2) return await getUser(res, repos, userId);\n+      if (method === \"GET\" && parts[2] === \"todos\") return await listTodos(res, repos, userId);\n+      if (method === \"POST\" && parts[2] === \"todos\") return await createTodo(req, res, repos, userId);\n+    }\n+\n+    if (method === \"POST\" && parts[0] === \"todos\" && parts[2] === \"complete\") {\n+      if (currentUserId(req) === undefined) return sendJson(res, 401, { error: \"login required\" });\n+      return await completeTodo(res, repos, Number(parts[1]));\n+    }\n+\n+    sendJson(res, 404, { error: \"not found\" });\n+  } catch (error) {\n+    console.error(`${method} ${url.pathname} failed`, error);\n+    sendJson(res, 500, { error: \"internal error\" });\n   }\n-\n-  sendJson(res, 404, { error: \"not found\" });\n }\ndiff --git a/src/server.ts b/src/server.ts\nindex ebc0abd..9d23c52 100644\n--- a/src/server.ts\n+++ b/src/server.ts\n@@ -1,5 +1,6 @@\n import { createServer } from \"node:http\";\n-import { HOST, PORT } from \"./defaults\";\n+import { loadDatabaseConfig, loadServerConfig } from \"./config\";\n+import { connectDatabase } from \"./db\";\n import { handleRequest } from \"./routes\";\n \n function logStartup(host: string, port: number): void {\n@@ -14,9 +15,11 @@ function handleShutdown(signal: string): void {\n process.on(\"SIGINT\", () => handleShutdown(\"SIGINT\"));\n process.on(\"SIGTERM\", () => handleShutdown(\"SIGTERM\"));\n \n-export function start(): void {\n-  const server = createServer(handleRequest);\n-  server.listen(PORT, HOST, () => logStartup(HOST, PORT));\n+export async function start(): Promise<void> {\n+  const { host, port } = loadServerConfig();\n+  const db = await connectDatabase(loadDatabaseConfig());\n+  const server = createServer((req, res) => handleRequest(req, res, db));\n+  server.listen(port, host, () => logStartup(host, port));\n }\n \n-start();\n+await start();\ndiff --git a/test/config.test.ts b/test/config.test.ts\nnew file mode 100644\nindex 0000000..14e55ae\n--- /dev/null\n+++ b/test/config.test.ts\n@@ -0,0 +1,52 @@\n+import { afterEach, describe, expect, it } from \"vitest\";\n+import { loadDatabaseConfig, loadServerConfig } from \"../src/config\";\n+\n+const saved = { ...process.env };\n+\n+afterEach(() => {\n+  process.env = { ...saved };\n+});\n+\n+describe(\"loadServerConfig\", () => {\n+  it(\"falls back to the local defaults\", () => {\n+    delete process.env.SERVER_HOST;\n+    delete process.env.SERVER_PORT;\n+\n+    expect(loadServerConfig()).toEqual({ host: \"127.0.0.1\", port: 3000 });\n+  });\n+\n+  it(\"reads host and port from the environment\", () => {\n+    process.env.SERVER_HOST = \"0.0.0.0\";\n+    process.env.SERVER_PORT = \"8080\";\n+\n+    expect(loadServerConfig()).toEqual({ host: \"0.0.0.0\", port: 8080 });\n+  });\n+});\n+\n+describe(\"loadDatabaseConfig\", () => {\n+  it(\"requires DATABASE_URL\", () => {\n+    delete process.env.DATABASE_URL;\n+\n+    expect(() => loadDatabaseConfig()).toThrow(\"Missing environment variable DATABASE_URL\");\n+  });\n+\n+  it(\"uses defaults for pool size and timeout\", () => {\n+    process.env.DATABASE_URL = \"postgres://localhost/test\";\n+    delete process.env.DATABASE_POOL_SIZE;\n+    delete process.env.DATABASE_TIMEOUT_MS;\n+\n+    expect(loadDatabaseConfig()).toEqual({\n+      url: \"postgres://localhost/test\",\n+      poolSize: 10,\n+      timeoutMs: 5000,\n+    });\n+  });\n+\n+  it(\"reads pool size and timeout from the environment\", () => {\n+    process.env.DATABASE_URL = \"postgres://localhost/test\";\n+    process.env.DATABASE_POOL_SIZE = \"25\";\n+    process.env.DATABASE_TIMEOUT_MS = \"2000\";\n+\n+    expect(loadDatabaseConfig()).toMatchObject({ poolSize: 25, timeoutMs: 2000 });\n+  });\n+});\n"
+}

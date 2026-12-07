@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { sampleFacts } from "../ui/data";
+import { sampleFacts } from "../ui/fixtures/sample";
 import sample from "../ui/fixtures/sample-draft.json";
 import { assembleReview, checkDraft, splitDiff } from "./build";
 import { parseDiff } from "./diff";

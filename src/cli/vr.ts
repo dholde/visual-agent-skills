@@ -1,7 +1,5 @@
-import { randomBytes } from "node:crypto";
-import { fileURLToPath } from "node:url";
-import { createServer, listen } from "../server/http";
-import { numberFlag, type ParsedArgs, parseArgs, stringFlag, UsageError } from "./args";
+import { parseArgs, UsageError } from "./args";
+import { serveCommand, stopCommand } from "./serve";
 
 /**
  * `vr`: the commands an agent runs for a visual review (docs/decisions.md #5).
@@ -12,8 +10,14 @@ import { numberFlag, type ParsedArgs, parseArgs, stringFlag, UsageError } from "
 const USAGE = `Usage: vr <command> [options]
 
 Commands:
-  serve --foreground [--port <n>] [--ui <dir>]
-      Run the review server in this terminal until stopped.
+  serve [--review <file>] [--no-open]
+      Start the review server in the background for the checked-out branch
+      (.visual-review/<branch>/review.json) and open the review in the browser.
+      Replaces a review server that is already running for this worktree.
+  serve --foreground [--review <file>] [--root <dir>] [--port <n>]
+      Run the review server in this terminal until it is stopped.
+  stop
+      Stop the review server of this worktree.
   help
       Show this text.
 `;
@@ -29,29 +33,6 @@ function checkNode(): void {
   }
 }
 
-/** The built UI shipped next to this file. */
-function bundledUi(): string {
-  return fileURLToPath(new URL("./ui/", import.meta.url));
-}
-
-async function serveForeground(args: ParsedArgs): Promise<void> {
-  if (args.flags.foreground !== true) {
-    throw new UsageError("For now, vr serve only runs with --foreground.");
-  }
-  const token = randomBytes(32).toString("base64url");
-  const server = createServer({
-    token,
-    uiDir: stringFlag(args, "ui") ?? bundledUi(),
-    routes: [{ method: "GET", path: "/api/health", handler: () => ({ ok: true }) }],
-  });
-  const port = await listen(server, numberFlag(args, "port"));
-  console.log(`Review server: http://127.0.0.1:${port}/#token=${token}`);
-
-  const stop = () => server.close(() => process.exit(0));
-  process.on("SIGINT", stop);
-  process.on("SIGTERM", stop);
-}
-
 export async function main(argv: readonly string[]): Promise<number> {
   try {
     checkNode();
@@ -62,7 +43,10 @@ export async function main(argv: readonly string[]): Promise<number> {
     }
     switch (args.command) {
       case "serve":
-        await serveForeground(args);
+        await serveCommand(args);
+        return 0;
+      case "stop":
+        await stopCommand(args);
         return 0;
       default:
         throw new UsageError(`Unknown command "${args.command}".\n\n${USAGE}`);
