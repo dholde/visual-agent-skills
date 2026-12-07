@@ -3,6 +3,7 @@ import { mkdirSync, openSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FileError, readJsonFile } from "../server/files";
+import { reviewFreshness } from "../server/freshness";
 import { currentBranch, repoRoot } from "../server/git";
 import { reviewFile, reviewRoot, serverLog } from "../server/paths";
 import { sessionFileFor, startReviewServer } from "../server/review-server";
@@ -13,7 +14,7 @@ import {
   readServerInfo,
   removeServerInfo,
 } from "../server/state";
-import { ReviewSchema } from "../shared/review";
+import { type Review, ReviewSchema } from "../shared/review";
 import { SessionSchema } from "../shared/session";
 import { numberFlag, type ParsedArgs, stringFlag, UsageError } from "./args";
 import { CommandError } from "./errors";
@@ -24,6 +25,8 @@ interface Target {
   root: string;
   branch: string;
   review: string;
+  /** The parsed review, to check whether it is current. */
+  parsed: Review;
 }
 
 /** The worktree, its branch and the review to serve. */
@@ -43,8 +46,9 @@ async function findTarget(args: ParsedArgs): Promise<Target> {
   }
   const review = reviewFlag ? resolve(cwd, reviewFlag) : reviewFile(root, branch);
 
+  let parsed: Review | undefined;
   try {
-    const parsed = await readJsonFile(review, ReviewSchema);
+    parsed = await readJsonFile(review, ReviewSchema);
     if (!parsed) {
       throw new CommandError(
         reviewFlag
@@ -62,7 +66,7 @@ async function findTarget(args: ParsedArgs): Promise<Target> {
     }
     throw error;
   }
-  return { root, branch, review };
+  return { root, branch, review, parsed };
 }
 
 /** The built UI shipped next to the bundled `vr.mjs`. */
@@ -105,8 +109,9 @@ function openBrowser(url: string): void {
 async function serveForeground(args: ParsedArgs): Promise<void> {
   const target = await findTarget(args);
   const idleMinutes = numberFlag(args, "idle-minutes");
+  const { parsed: _, ...where } = target;
   const server = await startReviewServer({
-    ...target,
+    ...where,
     uiDir: stringFlag(args, "ui") ?? bundledUi(),
     port: numberFlag(args, "port"),
     token: stringFlag(args, "token"),
@@ -152,6 +157,11 @@ export async function serveCommand(args: ParsedArgs): Promise<void> {
       if (replaced) console.log("Replaced the review server that was running.");
       console.log(`Review server running: ${url}`);
       console.log('Stop it with "vr stop".');
+      if ((await reviewFreshness(target.root, target.parsed)) === "outdated") {
+        console.log(
+          "Note: the branch has changed since this review was written. Write a new draft and run vr build to update it.",
+        );
+      }
       if (args.flags["no-open"] !== true) openBrowser(url);
       return;
     }

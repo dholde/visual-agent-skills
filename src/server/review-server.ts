@@ -14,6 +14,7 @@ import {
 import { AgentChannel } from "./agent-channel";
 import { EventHub } from "./events";
 import { FileError, formatIssues, readJsonFile } from "./files";
+import { FreshnessCache } from "./freshness";
 import { createServer, HttpError, listen, type Route, readJson } from "./http";
 import { questionPrompt } from "./prompt";
 import { SessionStore } from "./session-store";
@@ -97,6 +98,7 @@ export async function startReviewServer(options: ReviewServerOptions): Promise<R
     initialReview.change.fingerprint,
   );
   const hub = new EventHub();
+  const freshness = new FreshnessCache(options.root);
   const channel = new AgentChannel((status) => hub.broadcast("agent", status));
   // Questions nobody answered before the server stopped are still open.
   for (const entry of session.current.chat) {
@@ -118,6 +120,15 @@ export async function startReviewServer(options: ReviewServerOptions): Promise<R
       handler: () => loadReview(options.review),
     },
     { method: "GET", path: "/api/session", handler: () => session.current },
+    {
+      method: "GET",
+      path: "/api/status",
+      handler: async () => ({
+        freshness: await freshness.get(await loadReview(options.review)),
+        agent: channel.status,
+        finishedAt: session.current.finishedAt,
+      }),
+    },
     {
       method: "PUT",
       path: "/api/session/steps/:stepId/:box",

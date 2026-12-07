@@ -2,6 +2,7 @@ import { answerCommand, waitCommand } from "./agent";
 import { parseArgs, UsageError } from "./args";
 import { buildCommand } from "./build";
 import { serveCommand, stopCommand } from "./serve";
+import { statusCommand } from "./status";
 
 /**
  * `vr`: the commands an agent runs for a visual review (docs/decisions.md #5).
@@ -23,6 +24,9 @@ Commands:
       Replaces a review server that is already running for this worktree.
   serve --foreground [--review <file>] [--root <dir>] [--port <n>]
       Run the review server in this terminal until it is stopped.
+  status
+      Show the branch's review: whether it is current, the reviewer's
+      progress, the chat and whether the server and an agent are running.
   stop
       Stop the review server of this worktree.
   wait [--timeout <seconds>] [--agent <name>]
@@ -60,6 +64,9 @@ export async function main(argv: readonly string[]): Promise<number> {
         return 0;
       case "serve":
         await serveCommand(args);
+        return 0;
+      case "status":
+        await statusCommand(args);
         return 0;
       case "stop":
         await stopCommand(args);

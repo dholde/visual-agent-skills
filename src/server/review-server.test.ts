@@ -225,6 +225,22 @@ describe("the review server", () => {
     expect(JSON.parse(next.body)).toMatchObject({ kind: "question", id: "q-1" });
   });
 
+  it("reports whether the review is current, and the agent", async () => {
+    const { root, review } = repoWithReview();
+    running = await startReviewServer({ root, branch: "feature/x", review });
+
+    const res = await rawRequest(running.port, {
+      path: "/api/status",
+      headers: { authorization: `Bearer ${running.token}` },
+    });
+
+    // The sample's commits are not in this temp repo, so this can't be told.
+    expect(JSON.parse(res.body)).toEqual({
+      freshness: "unknown",
+      agent: { listening: false },
+    });
+  });
+
   it("sends the finished review to the agent and reopens it on a later change", async () => {
     const { root, review } = repoWithReview();
     running = await startReviewServer({ root, branch: "feature/x", review });

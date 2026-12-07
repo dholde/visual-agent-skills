@@ -17,6 +17,7 @@ import { type TabItem, Tabs } from "./components/Tabs";
 import { loadReview, reviewFiles } from "./data";
 import { DiffPage } from "./diff/DiffPage";
 import { type AgentStatus, useServerEvents } from "./events";
+import { useFreshness } from "./freshness";
 import { assignLabelTones } from "./labels";
 import { OverviewPage } from "./overview/OverviewPage";
 import { loadSession, type SaveState, useSessionSaver } from "./session";
@@ -87,6 +88,7 @@ function ReviewApp({ review, session }: ReviewAppProps) {
   // The reviewer's approvals and comments, saved to the server as they change.
   const [reviews, setReviews] = useState<StepReviews>(session?.steps ?? {});
   const saver = useSessionSaver();
+  const freshness = useFreshness();
   // The conversation with the agent, kept current by the server's events.
   const [chat, setChat] = useState<readonly ChatEntry[]>(session?.chat ?? []);
   const [agent, setAgent] = useState<AgentStatus>({ listening: false });
@@ -157,6 +159,18 @@ function ReviewApp({ review, session }: ReviewAppProps) {
             {review.change.base}
           </p>
         </div>
+        {freshness === "outdated" && (
+          <div className="border-t border-accent-peach/60 bg-badge-blush">
+            <p
+              role="status"
+              className={`mx-auto px-6 py-2 text-small text-ink-plan-core sm:px-10 ${width}`}
+            >
+              <span aria-hidden="true">⚠ </span>
+              The branch has changed since this review was written. Ask the agent to update the
+              review.
+            </p>
+          </div>
+        )}
       </header>
 
       <div className={`mx-auto px-6 sm:px-10 ${width} pb-24`}>
