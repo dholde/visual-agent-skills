@@ -55,6 +55,16 @@ The reference is `src/shared/review.ts`: `DraftSchema` for what the agent writes
 | 29 | **The diagram is structured nodes and edges,** not Mermaid. A node has an id, its name as written in the code, its change (added, modified, removed, unchanged) and optionally the step that makes it; an edge joins two nodes with an optional short label. Keep it to the few nodes a reviewer needs. `vr build` checks that edges join real nodes and nodes point at real steps. | Nodes link to the tour and can be colored by change; it can be checked and drawn in our own look. |
 | 30 | **The reviewer judges each part with the same three options below it:** "Looks good" (for risks "Acknowledged"), "Comment" and "Ask the agent", which opens the chat about that part. The parts are separated by hairlines, not boxed, to keep a step compact. Approving is the final action for a part: it collapses smoothly to its title with a green checkmark and can be expanded again. A step has three states: **reviewed** (every part approved: green panel and timeline card, a checkmark that stays in the timeline), **open points** (every part handled, at least one commented without approval: peach, the number of open points in an ember circle) and **in progress** (neutral). Approved means fine (a comment is then a note); **a comment without approval is an open point** (objection, question, change request); neither means not reviewed yet. The state is per step id and box, kept in the page until the local server saves it in `session.json` (#7). | One simple model for every part, with no extra buttons. Open points are what the agent gets back when the review is handed over, and what the overview can count. |
 
+## Server
+
+| # | Decision | Why |
+|---|---|---|
+| 31 | **One server per worktree, running detached.** `vr serve` starts it in the background, prints the URL and returns. The server writes `.visual-review/server.json` (port, token, pid, branch; local only), which `vr wait`, `vr answer` and `vr stop` use to find it. A new `vr serve` replaces a running server; `vr stop` ends it, and it ends by itself after 4 hours without requests. | Works the same for every agent, with or without background tasks, and never leaves two servers fighting over one session file. |
+| 32 | **Security details** (extends #9): port 0 on `127.0.0.1`; a random 32-byte token per server, given to the browser in the URL fragment (`#token=…`, never sent to servers or logs) and sent back as `Authorization: Bearer`; only the event stream accepts it as `?token=`, because `EventSource` can't send headers. Every request must name `127.0.0.1:<port>` or `localhost:<port>` as host; writes from a browser must come from that origin. The built UI is served without a token; every `/api` call needs it. Responses carry `nosniff`, `DENY` framing, `no-referrer` and a same-origin content security policy. | Other websites and other users' processes can neither read nor change a review. |
+| 33 | **One bundled file:** `src/cli/bin.ts` (the `vr` command) and `src/server/` are bundled by esbuild into `vr.mjs`, using only Node's built-in modules plus Zod. The built UI sits next to it in `ui/`, where the server finds it: `dist/vr.mjs` + `dist/ui/` in this repo, `skill/vr.mjs` + `skill/ui/` in the skill. | Nothing to install on users' machines besides Node (#16). |
+| 34 | **Git facts:** the repo root from `git rev-parse --show-toplevel`, the branch from `git branch --show-current`, the base from `--base` or else the remote's default branch (`origin/HEAD`), `main`, `master`. The diff is `git -c core.quotePath=false diff --no-ext-diff --no-textconv --no-color -M <base>...HEAD -- . ':(exclude).visual-review'`, and the fingerprint is `sha256:` plus the SHA-256 of that text (#13). | The same diff for `vr build` and the freshness check, unaffected by the user's diff settings. |
+| 35 | **The UI runs with or without the server:** with a token in the URL it loads the review and the session from the server; without one (`npm run dev`), it shows the bundled sample and saves nothing. | UI work stays quick, and the browser tests cover both. |
+
 ## Tech stack
 
 | Area | Choice |
@@ -64,7 +74,7 @@ The reference is `src/shared/review.ts`: `DraftSchema` for what the agent writes
 | Server | Node 22+ (Node 20 is end of life), Node's built-in `http`, server-sent events for push; no framework |
 | Server bundle | esbuild, producing one `.mjs` file with no runtime dependencies |
 | Shared schema | Zod (`review.json`, `session.json`, API payloads), used by the server, the UI and `vr build` validation |
-| Repo layout | One `package.json`: `src/ui/`, `src/server/`, `src/shared/`, plus the generated `skill/` |
+| Repo layout | One `package.json`: `src/ui/`, `src/server/`, `src/cli/`, `src/shared/`, `scripts/`, plus the generated `skill/` |
 | Package manager | npm |
 | Lint and format | Biome |
 | Tests | Vitest (unit), Playwright (browser tests in `e2e/` with the installed Google Chrome; later also server, reload, chat) |

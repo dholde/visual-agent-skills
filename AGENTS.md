@@ -34,9 +34,11 @@ Node 22+ and npm.
 - `npm run dev`: start the UI with sample data
 - `npm test`: run the unit tests (Vitest)
 - `npm run test:e2e`: run the browser tests in `e2e/` (Playwright; uses the installed Google Chrome and starts the dev server itself)
-- `npm run lint` / `npm run format`: check / fix code style (Biome; only `src/` and config files, never markdown)
+- `npm run lint` / `npm run format`: check / fix code style (Biome; only `src/`, `e2e/`, `scripts/` and config files, never markdown)
 - `npm run typecheck`: TypeScript check
-- `npm run build`: production build
+- `npm run build`: production build of the UI (`dist/ui/`) and the `vr` command (`dist/vr.mjs`)
+- `npm run build:server`: bundle only the `vr` command
+- `npm run vr -- <command>`: run the built `vr` command, e.g. `npm run vr -- serve --foreground`
 
 Before committing, run `npm run lint && npm run typecheck && npm test`, and `npm run test:e2e` after UI changes.
 
