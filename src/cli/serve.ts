@@ -16,10 +16,9 @@ import {
 import { ReviewSchema } from "../shared/review";
 import { SessionSchema } from "../shared/session";
 import { numberFlag, type ParsedArgs, stringFlag, UsageError } from "./args";
+import { CommandError } from "./errors";
 
 /** `vr serve` and `vr stop` (docs/decisions.md #31). */
-
-export class CommandError extends Error {}
 
 interface Target {
   root: string;

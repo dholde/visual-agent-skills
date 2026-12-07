@@ -38,7 +38,7 @@ Node 22+ and npm.
 - `npm run typecheck`: TypeScript check
 - `npm run build`: production build of the UI (`dist/ui/`) and the `vr` command (`dist/vr.mjs`)
 - `npm run build:server`: bundle only the `vr` command
-- `npm run vr -- <command>`: run the built `vr` command (`serve`, `stop`, `help`); run it inside the repository whose branch you review
+- `npm run vr -- <command>`: run the built `vr` command (`build`, `serve`, `stop`, `help`); run it inside the repository whose branch you review
 
 Before committing, run `npm run lint && npm run typecheck && npm test`, and `npm run test:e2e` after UI changes.
 

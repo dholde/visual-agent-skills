@@ -1,4 +1,5 @@
 import { parseArgs, UsageError } from "./args";
+import { buildCommand } from "./build";
 import { serveCommand, stopCommand } from "./serve";
 
 /**
@@ -10,6 +11,11 @@ import { serveCommand, stopCommand } from "./serve";
 const USAGE = `Usage: vr <command> [options]
 
 Commands:
+  build [--draft <file>] [--base <branch>]
+      Check the draft (.visual-review/<branch>/draft.json) against the change
+      from the base branch to HEAD, add the facts from git and write
+      .visual-review/<branch>/review.json. Prints what to fix if the draft
+      does not fit.
   serve [--review <file>] [--no-open]
       Start the review server in the background for the checked-out branch
       (.visual-review/<branch>/review.json) and open the review in the browser.
@@ -42,6 +48,9 @@ export async function main(argv: readonly string[]): Promise<number> {
       return 0;
     }
     switch (args.command) {
+      case "build":
+        await buildCommand(args);
+        return 0;
       case "serve":
         await serveCommand(args);
         return 0;
