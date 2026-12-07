@@ -1,0 +1,60 @@
+# Based on github/gitignore templates:
+# Global/macOS.gitignore, Node.gitignore, Global/VisualStudioCode.gitignore
+
+# --- macOS ---
+.DS_Store
+.AppleDouble
+.LSOverride
+.localized
+__MACOSX/
+._*
+# Folder custom-icon file; the name ends in a carriage return
+Icon[]
+
+# --- Node / package managers ---
+node_modules/
+.npm
+.pnpm-store
+*.tsbuildinfo
+*.tgz
+.node_repl_history
+
+# Yarn (Berry); harmless if you use npm or pnpm
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+
+# --- Logs & diagnostics ---
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# --- Build output, test coverage & tool caches ---
+dist
+coverage
+.eslintcache
+.stylelintcache
+
+# --- Environment & secrets ---
+.env
+.env.*
+!.env.example
+
+# --- VS Code (share project config, ignore the rest) ---
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/*.code-snippets
+!*.code-workspace
+
+# --- Claude Code (personal, per-user settings) ---
+.claude/settings.local.json
