@@ -1,9 +1,14 @@
 {
-  "schemaVersion": 0,
-  "change": {
-    "title": "Add server and database config and serve data from the database",
-    "branch": "feature/db-config",
-    "base": "main"
+  "schemaVersion": 1,
+  "author": {
+    "agent": "Claude Code",
+    "model": "claude-opus-5-5"
+  },
+  "title": "Add server and database config and serve data from the database",
+  "summary": "Users and todos move from in-memory arrays into a PostgreSQL database. The server and database settings now come from environment variables instead of hard-coded values.",
+  "motivation": {
+    "text": "Users and todos lived in memory, so every restart lost them, and host and port were hard-coded. The app needs persistent storage and settings that differ per environment.",
+    "inferred": true
   },
   "labels": [
     {
@@ -27,7 +32,7 @@
       "description": "Automated tests"
     }
   ],
-  "summary": [
+  "changes": [
     {
       "text": "Adds configuration for server connections and storage.",
       "labels": ["config"]
@@ -45,6 +50,82 @@
       "labels": ["tests"]
     }
   ],
+  "risks": [
+    {
+      "text": "Existing deployments must set DATABASE_URL before upgrading; without it the server refuses to start."
+    },
+    {
+      "text": "Data in the old in-memory arrays is not migrated; the database starts empty."
+    }
+  ],
+  "diagram": {
+    "title": "How the server starts and answers a request",
+    "nodes": [
+      {
+        "id": "start",
+        "label": "start()",
+        "change": "modified",
+        "step": "read-server-config-and-connect"
+      },
+      {
+        "id": "load-server-config",
+        "label": "loadServerConfig()",
+        "change": "added",
+        "step": "add-server-connection-config"
+      },
+      {
+        "id": "load-database-config",
+        "label": "loadDatabaseConfig()",
+        "change": "added",
+        "step": "add-database-config"
+      },
+      {
+        "id": "connect-database",
+        "label": "connectDatabase()",
+        "change": "added",
+        "step": "connect-database"
+      },
+      {
+        "id": "handle-request",
+        "label": "handleRequest()",
+        "change": "modified",
+        "step": "serve-requests-from-database"
+      },
+      {
+        "id": "repositories",
+        "label": "TodoRepository / UserRepository",
+        "change": "added",
+        "step": "add-repositories"
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "load-server-config",
+        "label": "host, port"
+      },
+      {
+        "from": "start",
+        "to": "load-database-config",
+        "label": "database settings"
+      },
+      {
+        "from": "start",
+        "to": "connect-database",
+        "label": "DatabaseConfig"
+      },
+      {
+        "from": "start",
+        "to": "handle-request",
+        "label": "pool"
+      },
+      {
+        "from": "handle-request",
+        "to": "repositories",
+        "label": "ids, new todos"
+      }
+    ]
+  },
   "steps": [
     {
       "id": "add-server-connection-config",
@@ -52,6 +133,11 @@
       "summary": "Adds the server host and port to the config. The values go into .env.example as a template, and AGENTS.md explains them.",
       "before": "Host and port were hard-coded in src/defaults.ts.",
       "after": "Host and port come from SERVER_HOST and SERVER_PORT, listed in .env.example and documented in AGENTS.md.",
+      "why": "Hard-coded host and port only fit one machine; every deployment needs to set its own.",
+      "testCoverage": {
+        "verdict": "sufficient",
+        "text": "test/config.test.ts checks the defaults and that SERVER_HOST and SERVER_PORT override them. That covers everything loadServerConfig() does."
+      },
       "labels": ["config"],
       "anchors": [
         {
@@ -94,6 +180,11 @@
       "summary": "Adds database settings such as pool size and timeouts next to the server connection.",
       "before": "There were no database settings.",
       "after": "DATABASE_URL is required; pool size and timeout are optional with defaults.",
+      "why": "The app is about to store its data in a database and needs to know where it is and how many connections it may open.",
+      "testCoverage": {
+        "verdict": "insufficient",
+        "text": "The required DATABASE_URL, the defaults and the overrides are tested. A non-numeric DATABASE_POOL_SIZE or DATABASE_TIMEOUT_MS silently becomes NaN, and no test covers that; a check with a test would catch typos in deployments."
+      },
       "labels": ["config"],
       "anchors": [
         {
@@ -128,6 +219,11 @@
       "summary": "Loads the server config at startup and opens the server connection with it.",
       "before": "start() listened on HOST and PORT from src/defaults.ts.",
       "after": "start() loads the server config at startup and listens on the configured host and port.",
+      "why": "start() has to use the new config, because the constants in src/defaults.ts are gone.",
+      "testCoverage": {
+        "verdict": "sufficient",
+        "text": "No test starts the server, but this is only wiring: the config functions it calls are tested, and a test here would mostly repeat them."
+      },
       "labels": ["connection"],
       "anchors": [
         {
@@ -150,6 +246,11 @@
       "summary": "Uses the database config to open a connection pool and checks it once on startup.",
       "before": "The server had no database connection.",
       "after": "The server connects to the database on startup and hands the pool to every request.",
+      "why": "Checking the pool once at startup makes a wrong DATABASE_URL fail right away instead of on the first request.",
+      "testCoverage": {
+        "verdict": "insufficient",
+        "text": "No test covers connectDatabase() or its startup check. It needs a real database, so an integration test against a test database is missing."
+      },
       "labels": ["connection"],
       "anchors": [
         {
@@ -172,6 +273,11 @@
       "summary": "Adds UserRepository and TodoRepository, which run the SQL queries and turn database rows into typed objects.",
       "before": "Users and todos lived in arrays in src/routes.ts and were lost on every restart.",
       "after": "Users and todos are read from and written to the users and todos tables.",
+      "why": "Keeping the SQL in two small classes keeps the request handlers free of queries and lets the queries be tested on their own.",
+      "testCoverage": {
+        "verdict": "insufficient",
+        "text": "No test runs the queries or the row mapping in toUser() and toTodo(). They are the core of this change and should be tested against a test database."
+      },
       "labels": ["storage"],
       "anchors": [
         {
@@ -198,6 +304,11 @@
       "summary": "The request handlers use the repositories instead of the in-memory arrays, and the health check now includes the database.",
       "before": "Handlers read and changed the in-memory arrays; /health always answered ok.",
       "after": "Handlers await the repositories, errors answer 500 instead of crashing, and /health reports the database state without error details.",
+      "why": "The handlers must go through the repositories so that data survives a restart.",
+      "testCoverage": {
+        "verdict": "insufficient",
+        "text": "No test covers the request handlers. Above all, nothing checks that users can only complete their own todos, which this change broke (see Risks). Given the security impact, that test is needed before merging."
+      },
       "labels": ["connection", "storage"],
       "anchors": [
         {
@@ -241,7 +352,7 @@
           "note": "The health check queries the database and hides error details; failing requests are logged and answered with 500."
         }
       ],
-      "concerns": [
+      "risks": [
         {
           "text": "Any logged-in user can complete any other user's todo by guessing its id. Before this change, completeTodo only matched todos of the current user; now neither the handler nor TodoRepository.complete checks the owner. Pass the current user through and add \"and user_id = $2\" to the update.",
           "anchor": 2
@@ -254,6 +365,11 @@
       "summary": "Adds tests for the defaults, the environment variables and the missing DATABASE_URL error.",
       "before": "The config loading had no tests.",
       "after": "Defaults, overrides and the required DATABASE_URL are covered.",
+      "why": "The config decides whether the server starts at all, so its defaults and the required DATABASE_URL must not break unnoticed.",
+      "testCoverage": {
+        "verdict": "not-applicable",
+        "text": "This step is the tests themselves; whether they are enough is assessed on the config steps."
+      },
       "labels": ["tests", "config"],
       "anchors": [
         {
@@ -262,5 +378,6 @@
         }
       ]
     }
-  ]
+  ],
+  "notReviewed": []
 }

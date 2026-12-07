@@ -3,7 +3,7 @@ import type { Anchor, Step } from "../../shared/review";
 import { DiffLines } from "../code/DiffLines";
 import { FileHeader } from "../code/FileHeader";
 import { useHighlight } from "../code/useHighlight";
-import { ConcernBadge } from "../components/ConcernBadge";
+import { RiskBadge } from "../components/RiskBadge";
 import { type Spotlight, SpotlightMark } from "../components/SpotlightMark";
 import { rangeText } from "./StepDetails";
 
@@ -27,7 +27,7 @@ export function StepCode({ step, files, spotlight }: StepCodeProps) {
           files={files}
           delay={80 + index * 60}
           spotlightKey={spotlight?.index === index ? spotlight.key : undefined}
-          flagged={step.concerns.some((concern) => concern.anchor === index)}
+          flagged={step.risks.some((risk) => risk.anchor === index)}
         />
       ))}
     </div>
@@ -41,7 +41,7 @@ interface AnchorBlockProps {
   delay: number;
   /** Set while this block is highlighted. */
   spotlightKey: number | undefined;
-  /** A concern of the step points at this block. */
+  /** A risk of the step points at this block. */
   flagged: boolean;
 }
 
@@ -64,7 +64,7 @@ function AnchorBlock({ id, anchor, files, delay, spotlightKey, flagged }: Anchor
         <FileHeader
           file={file}
           detail={rangeText(anchor)}
-          aside={flagged ? <ConcernBadge /> : undefined}
+          aside={flagged ? <RiskBadge /> : undefined}
         />
       ) : (
         <div className="border-b border-hairline px-4 py-3 font-mono text-small text-ink">

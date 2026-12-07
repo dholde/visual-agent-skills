@@ -1,6 +1,6 @@
 import type { Review } from "../../shared/review";
-import { ConcernBadge } from "../components/ConcernBadge";
 import { LabelChip } from "../components/LabelChip";
+import { RiskBadge } from "../components/RiskBadge";
 import { type LabelToneMap, stepDot } from "../labels";
 
 interface TourEntryProps {
@@ -82,7 +82,7 @@ export function TourEntry({ review, tones, onOpenStep }: TourEntryProps) {
                       <LabelChip key={labelId} labelId={labelId} tones={tones} />
                     ))}
                     <span className="text-name text-ink-heading">{step.title}</span>
-                    {step.concerns.length > 0 && <ConcernBadge count={step.concerns.length} />}
+                    {step.risks.length > 0 && <RiskBadge count={step.risks.length} />}
                   </span>
                   <span className="mt-1 block max-w-2xl text-body text-ink-muted">
                     {step.summary}

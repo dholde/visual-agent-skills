@@ -24,10 +24,10 @@ _Last updated: 2026-12-07_
 
 | # | Decision | Why |
 |---|---|---|
-| 10 | Files live in `.visual-review/<branch>/`: **`review.json`** holds the agent's review (summary, labels, steps with line anchors, diagram, covered commits, author agent, schema version). **`session.json`** holds the reviewer's progress, notes, chat transcript and handover summary. | A clean split between the shareable review and personal work. |
+| 10 | Files live in `.visual-review/<branch>/`: **`review.json`** holds the review: what the agent wrote (see #22–29) plus the facts from git (commits, fingerprint, file list, the diff). **`session.json`** holds the reviewer's progress, notes, chat transcript and handover summary. **`draft.json`** is the agent's intermediate file (#23). | A clean split between the shareable review and personal work. |
 | 11 | **`review.json` is committed on the PR branch and kept after merge.** | Cloud agents can produce it, teammates see it, and `main` builds up a history of reviews. |
-| 12 | **`session.json` is local only.** Add the ignore rule `.visual-review/**/session.json`. | Conversations and notes stay private. |
-| 13 | **The review excludes `.visual-review/` from the diff it works from,** and "is the review current?" compares the code diff (excluding `.visual-review/`), not commit IDs. | Committing the review creates a new commit, and the review must not review itself. |
+| 12 | **`session.json` and `draft.json` are local only.** Add the ignore rules `.visual-review/**/session.json` and `.visual-review/**/draft.json`. | Conversations and notes stay private. |
+| 13 | **The review excludes `.visual-review/` from the diff it works from,** and "is the review current?" compares the fingerprint (SHA-256) of the code diff (excluding `.visual-review/`), not commit IDs. | Committing the review creates a new commit, and the review must not review itself. |
 | 14 | Steps have **stable semantic IDs**, and session data refers to them. | Notes and progress survive a regenerated review. |
 
 ## Code view
@@ -37,7 +37,23 @@ _Last updated: 2026-12-07_
 | 18 | **Steps point at code, they never copy it.** Each step has anchors: a file, an optional line range in the new file, and a one-line note. The UI cuts those lines out of the diff; an anchor without a range means all changes of the file. | The agent can't introduce copy mistakes, and the review stays small. Anchors are checked against the diff, so a wrong one is reported instead of showing the wrong code. |
 | 19 | **The diff comes from `git diff` text,** read by our own small parser in `src/shared/` (used by the UI now, by the server and `vr build` later). | The format is simple and stable; one parser for every part. |
 | 20 | **One-column diff view of our own:** old and new line numbers, `+`/`−` markers, soft green and red rows. The diff colors are app tokens in `styles.css`, not part of `DESIGN.md`. **Syntax colors via Shiki**, loaded on demand, with a light and a dark theme. | Fits next to the step explanation and on narrow screens. Ready-made diff viewers show whole files and bring their own look. With Shiki's theme pair, a later dark theme is a CSS change. |
-| 21 | **Steps can carry concerns:** a text the agent wants the reviewer to look at closely (a security or correctness risk), optionally pointing at one of the step's anchors. The UI shows them as "Review closely" in the tour, on the code block, and in the step lists. | Findings sit next to the code they are about, and the overview shows where they are before the tour starts. |
+| 21 | **Steps can carry risks** (`risks` on the step): a text the agent wants the reviewer to look at closely (a security or correctness risk), optionally pointing at one of the step's anchors. The UI shows them as "Risks" in the tour, on the code block, in the step lists and on the overview (#25). | Findings sit next to the code they are about, and the overview shows where they are before the tour starts. |
+
+## Review format
+
+The reference is `src/shared/review.ts`: `DraftSchema` for what the agent writes, `ReviewSchema` for `review.json`, version 1. The format and all code are our own; other review tools were looked at for comparison only.
+
+| # | Decision | Why |
+|---|---|---|
+| 22 | **The agent writes only the meaning; `vr build` adds the facts.** The agent writes a draft (title, summary, motivation, labels, what changed, risks, diagram, steps, not-reviewed files, author). `vr build` runs `git diff` itself, checks the draft against it, adds branch, base, base and head commit, fingerprint, file list, creation time and the diff, and writes `review.json`. On problems it prints them and writes nothing; the agent fixes the draft and runs it again. | Same instructions for every agent. The agent never copies a diff or types commit IDs, which is slow and where mistakes happen. |
+| 23 | **The draft is one plain JSON file at `.visual-review/<branch>/draft.json`,** gitignored. `vr build` reads it from there by default and deletes it after a successful build. To update a review later, the agent starts from `review.json`, which contains all of the draft. | A fixed path that works the same on every OS; nothing is committed by accident. |
+| 24 | **`review.json` stores the full diff** as plain `git diff` text, except files in the not-reviewed list: those keep only name, status and `+`/`−` counts. Base and head commit and the fingerprint are stored as information. | Every review stays viewable after a squash merge, a rebase or a deleted branch, even without git, and always shows exactly the code it was written for. Size is fine: the sample diff is 15 KB, a large PR (#6, 3,300 lines) about 145 KB, and git compresses text about 4×. |
+| 25 | **Overview content:** Summary (1–2 sentences), Motivation (why the change is needed), What changed (labeled points), Risks, then affected areas, tour entry and diagram as before. **Risks** lists the change-wide risks first, then every step risk with a link to its step; the agent writes each risk once, on the step if it belongs to one. | Follows a common PR description structure. The reviewer sees every risk on the first page, and nothing is written twice. |
+| 26 | **Motivation comes from what is written down** (PR description, commit messages, a linked issue). When the agent can only infer it from the code, it says so (`inferred: true`, shown in the UI). | The agent is a reviewer, not the author; a guessed reason must not look like a stated one. |
+| 27 | **A tour step has four parts the reviewer judges one by one:** What (summary, before, after), Why (`why`, required), Risks (the step's `risks`) and Test coverage (`testCoverage`, required: a verdict `sufficient`, `insufficient` or `not-applicable` plus a text naming the tests, what they check, what is missing, and whether that is acceptable). Where a part does not really apply, the agent says so in one sentence. | A structured review: every step is checked for the same things. Required fields keep agents from skipping them; the verdict makes weak test coverage visible at a glance. (Replaces the earlier "no separate why field".) |
+| 28 | **Every changed file is covered:** at least one step points at it, or it is in the not-reviewed list with a reason (lockfiles, generated files). `vr build` refuses otherwise. Coverage is per file, not per line. | A review can't silently skip files. Per-line coverage would push agents to write steps for trivial lines. |
+| 29 | **The diagram is structured nodes and edges,** not Mermaid. A node has an id, its name as written in the code, its change (added, modified, removed, unchanged) and optionally the step that makes it; an edge joins two nodes with an optional short label. Keep it to the few nodes a reviewer needs. `vr build` checks that edges join real nodes and nodes point at real steps. | Nodes link to the tour and can be colored by change; it can be checked and drawn in our own look. |
+| 30 | **The reviewer judges each part with the same three options below it:** "Looks good" (for risks "Acknowledged"), "Comment" and "Ask the agent", which opens the chat about that part. The parts are separated by hairlines, not boxed, to keep a step compact. Approving is the final action for a part: it collapses smoothly to its title with a green checkmark and can be expanded again. A step has three states: **reviewed** (every part approved: green panel and timeline card, a checkmark that stays in the timeline), **open points** (every part handled, at least one commented without approval: peach, the number of open points in an ember circle) and **in progress** (neutral). Approved means fine (a comment is then a note); **a comment without approval is an open point** (objection, question, change request); neither means not reviewed yet. The state is per step id and box, kept in the page until the local server saves it in `session.json` (#7). | One simple model for every part, with no extra buttons. Open points are what the agent gets back when the review is handed over, and what the overview can count. |
 
 ## Tech stack
 
@@ -64,8 +80,8 @@ _Last updated: 2026-12-07_
 
 ## Open, decide later
 
-- **Diagram format:** structured nodes and edges rendered with React Flow plus auto-layout, or Mermaid, or both.
-- **Exact schemas** for `review.json` and `session.json`.
+- **Diagram rendering:** a library such as React Flow with auto-layout, or a simple layout of our own.
+- **Exact schema** for `session.json`.
 - **Reusing and importing an existing review for a PR.**
 - **Dark theme** for the whole UI (the code view is prepared for it).
 - Name of the script command (`vr` is a placeholder).

@@ -7,6 +7,7 @@ import { scrollToElement, scrollToTop } from "../scroll";
 import { StepCode } from "./StepCode";
 import { StepDetails } from "./StepDetails";
 import { StepRail } from "./StepRail";
+import { boxReview, type StepReviews, stepStatus, withBoxReview } from "./stepReview";
 
 interface TourPageProps {
   review: Review;
@@ -15,13 +16,25 @@ interface TourPageProps {
   stepId: string | undefined;
   onStepChange: (stepId: string) => void;
   onFinish: () => void;
+  /** The reviewer's approvals and comments; kept by the app so they survive tab changes. */
+  reviews: StepReviews;
+  onReviewsChange: (reviews: StepReviews) => void;
 }
 
 const BUTTON =
   "inline-flex h-[38px] items-center gap-2 rounded-md px-4 text-button font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 /** The semantic tour: one step at a time, its explanation next to its code. */
-export function TourPage({ review, files, tones, stepId, onStepChange, onFinish }: TourPageProps) {
+export function TourPage({
+  review,
+  files,
+  tones,
+  stepId,
+  onStepChange,
+  onFinish,
+  reviews,
+  onReviewsChange,
+}: TourPageProps) {
   const { steps } = review;
   const found = steps.findIndex((step) => step.id === stepId);
   const index = found === -1 ? 0 : found;
@@ -65,11 +78,19 @@ export function TourPage({ review, files, tones, stepId, onStepChange, onFinish 
 
   if (!step) return null;
 
+  const statuses = new Map(steps.map((s) => [s.id, stepStatus(reviews, s.id)]));
+
   return (
     <div>
       <p className="font-mono text-eyebrow text-ink-muted uppercase">Semantic tour</p>
       <div className="mt-4">
-        <StepRail steps={steps} currentIndex={index} tones={tones} onSelect={goTo} />
+        <StepRail
+          steps={steps}
+          currentIndex={index}
+          statuses={statuses}
+          tones={tones}
+          onSelect={goTo}
+        />
       </div>
 
       <div
@@ -82,6 +103,36 @@ export function TourPage({ review, files, tones, stepId, onStepChange, onFinish 
           total={steps.length}
           tones={tones}
           onOpenAnchor={(anchorIndex) => openAnchor(step.id, anchorIndex)}
+          boxReview={(box) => boxReview(reviews, step.id, box)}
+          onBoxReview={(box, value) => onReviewsChange(withBoxReview(reviews, step.id, box, value))}
+          status={stepStatus(reviews, step.id)}
+          footer={
+            <nav aria-label="Step navigation" className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={!previous}
+                aria-keyshortcuts="ArrowLeft"
+                onClick={() => previous && goTo(previous.id)}
+                className={`${BUTTON} bg-surface text-ink shadow-ring hover:bg-surface-soft disabled:pointer-events-none disabled:opacity-40`}
+              >
+                <span aria-hidden="true">←</span> Previous step
+              </button>
+              <button
+                type="button"
+                aria-keyshortcuts="ArrowRight"
+                onClick={() => (next ? goTo(next.id) : onFinish())}
+                className={`${BUTTON} group bg-primary text-on-primary hover:bg-primary-deep`}
+              >
+                {next ? "Next step" : "Back to overview"}
+                <span
+                  aria-hidden="true"
+                  className="transition-transform duration-150 group-hover:translate-x-0.5"
+                >
+                  →
+                </span>
+              </button>
+            </nav>
+          }
         />
         <StepCode
           step={step}
@@ -89,36 +140,6 @@ export function TourPage({ review, files, tones, stepId, onStepChange, onFinish 
           spotlight={spotlight?.stepId === step.id ? spotlight : undefined}
         />
       </div>
-
-      <nav
-        aria-label="Step navigation"
-        className="sticky bottom-0 z-20 mt-10 flex h-18 items-center justify-end gap-3 border-t border-hairline bg-canvas/85 backdrop-blur-md"
-      >
-        <span className="mr-auto hidden font-mono text-caption text-ink-faint sm:inline">
-          Use ← and → to move between steps
-        </span>
-        <button
-          type="button"
-          disabled={!previous}
-          onClick={() => previous && goTo(previous.id)}
-          className={`${BUTTON} bg-surface text-ink shadow-ring hover:bg-surface-soft disabled:pointer-events-none disabled:opacity-40`}
-        >
-          <span aria-hidden="true">←</span> Previous step
-        </button>
-        <button
-          type="button"
-          onClick={() => (next ? goTo(next.id) : onFinish())}
-          className={`${BUTTON} group bg-primary text-on-primary hover:bg-primary-deep`}
-        >
-          {next ? "Next step" : "Back to overview"}
-          <span
-            aria-hidden="true"
-            className="transition-transform duration-150 group-hover:translate-x-0.5"
-          >
-            →
-          </span>
-        </button>
-      </nav>
     </div>
   );
 }

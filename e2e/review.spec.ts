@@ -63,6 +63,182 @@ async function expectSpotlight(target: Locator) {
     .toBeGreaterThan(0.5);
 }
 
+test.describe("overview", () => {
+  test("shows the title and the parts in order", async ({ page }) => {
+    await page.goto("/");
+    const overview = page.getByRole("tabpanel");
+
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Add server and database config and serve data from the database",
+    );
+    await expect(overview.getByRole("heading", { level: 2 })).toHaveText([
+      "Summary",
+      "Motivation",
+      "What changed",
+      "Risks",
+      "Affected areas",
+      "Start the semantic tour",
+      "How the pieces connect",
+    ]);
+    await expect(overview.getByText("Inferred from the code")).toBeVisible();
+  });
+
+  test("lists the risks of the whole change, then the step risks with a link", async ({ page }) => {
+    await page.goto("/");
+    const risks = page.locator('section[aria-labelledby="risks-title"] li');
+
+    await expect(risks).toHaveCount(3);
+    await expect(risks.nth(0)).toContainText("Whole change");
+    await expect(risks.nth(1)).toContainText("Whole change");
+    await expect(risks.nth(2)).toContainText("Step 06 · Serve requests from the database");
+
+    await risks.nth(2).getByRole("button", { name: "Open the step" }).click();
+    await expect(stepTitle(page)).toHaveText("Serve requests from the database");
+    await expect(
+      stepDetails(page).getByRole("region", { name: "Risks", exact: true }),
+    ).toBeVisible();
+  });
+});
+
+test.describe("step review boxes", () => {
+  const box = (page: Page, title: string) =>
+    stepDetails(page).getByRole("region", { name: title, exact: true });
+
+  test("shows What, Why, Risks and Test coverage, each with the three options", async ({
+    page,
+  }) => {
+    await openTour(page);
+    await openStep(page, "Serve requests from the database");
+
+    await expect(stepDetails(page).getByRole("heading", { level: 2 })).toHaveText([
+      "What",
+      "Why",
+      /Risks$/,
+      "Test coverage",
+      "Affected files",
+    ]);
+    for (const title of ["What", "Why", "Risks", "Test coverage"]) {
+      const options = box(page, title)
+        .getByRole("group", { name: "Review options" })
+        .getByRole("button");
+      await expect(options).toHaveText([
+        title === "Risks" ? /Acknowledged$/ : /Looks good$/,
+        /Comment$/,
+        /Ask the agent$/,
+      ]);
+    }
+    await expect(box(page, "Test coverage")).toContainText("Insufficient");
+  });
+
+  test("a comment without approval is an open point, until it is approved", async ({ page }) => {
+    await openTour(page);
+    const tests = box(page, "Test coverage");
+
+    await tests.getByRole("button", { name: "Comment" }).click();
+    await tests.getByRole("textbox", { name: "Comment on Test coverage" }).fill("Add a test.");
+    await expect(tests.getByText("Open", { exact: true })).toBeVisible();
+
+    await tests.getByRole("button", { name: "Looks good" }).click();
+    await expect(tests.getByText("Open", { exact: true })).toHaveCount(0);
+    await expect(tests.getByText("Has a comment")).toBeAttached();
+
+    await tests.getByRole("button", { name: "Test coverage", expanded: false }).click();
+    await expect(tests.getByRole("textbox")).toHaveValue("Add a test.");
+  });
+
+  test("keeps approvals when moving between steps", async ({ page }) => {
+    await openTour(page);
+    await box(page, "Why").getByRole("button", { name: "Looks good" }).click();
+    const approvedTitle = box(page, "Why").getByRole("button", { name: "Why", expanded: false });
+    await expect(approvedTitle).toBeVisible();
+
+    await page.getByRole("button", { name: "Next step" }).click();
+    await expect(approvedTitle).toHaveCount(0);
+    await page.getByRole("button", { name: "Previous step" }).click();
+    await expect(approvedTitle).toBeVisible();
+  });
+
+  test("turns the step green once every part is approved", async ({ page }) => {
+    await openTour(page);
+    const panel = stepDetails(page);
+    await expect(panel).toHaveAttribute("data-state", "in-progress");
+
+    // The first step has no risks, so every part offers "Looks good".
+    for (const title of ["What", "Why", "Risks", "Test coverage"]) {
+      await box(page, title).getByRole("button", { name: "Looks good" }).click();
+    }
+
+    await expect(panel).toHaveAttribute("data-state", "reviewed");
+    await expect(panel.getByText("Reviewed")).toBeVisible();
+    await expect
+      .poll(() => panel.evaluate((el) => getComputedStyle(el).backgroundColor))
+      .toBe("rgb(236, 247, 238)");
+
+    // The step's card in the timeline turns green too, and keeps its checkmark.
+    const rail = page.getByRole("navigation", { name: "Tour steps" });
+    const card = rail.getByRole("button", { name: /Add server connection config/ });
+    await expect(card).toContainText("Reviewed");
+    await expect
+      .poll(() => card.evaluate((el) => getComputedStyle(el).backgroundColor))
+      .toBe("rgb(236, 247, 238)");
+
+    await page.getByRole("button", { name: "Next step" }).click();
+    await expect(card).toContainText("Reviewed");
+    await expect(rail.getByRole("button", { name: /Add database config/ })).not.toContainText(
+      "Reviewed",
+    );
+  });
+
+  test("turns the step peach when it is done with open points", async ({ page }) => {
+    await openTour(page);
+    const panel = stepDetails(page);
+
+    for (const title of ["What", "Why", "Risks"]) {
+      await box(page, title).getByRole("button", { name: "Looks good" }).click();
+    }
+    const tests = box(page, "Test coverage");
+    await tests.getByRole("button", { name: "Comment" }).click();
+    await tests.getByRole("textbox").fill("Test the invalid port.");
+    await expect(panel).toHaveAttribute("data-state", "open");
+    await expect(panel.getByText("1 open point")).toBeVisible();
+    await expect
+      .poll(() => panel.evaluate((el) => getComputedStyle(el).backgroundColor))
+      .toBe("rgb(255, 225, 214)");
+
+    const card = page
+      .getByRole("navigation", { name: "Tour steps" })
+      .getByRole("button", { name: /Add server connection config/ });
+    await page.getByRole("button", { name: "Next step" }).click();
+    await expect(card).toContainText("1 open point");
+  });
+
+  test("collapses a part when it is approved, and expands it again", async ({ page }) => {
+    await openTour(page);
+    const what = box(page, "What");
+    const body = page.locator("#box-what-body");
+    const height = async () => (await body.boundingBox())?.height ?? -1;
+
+    await what.getByRole("button", { name: "Looks good" }).click();
+    const title = what.getByRole("button", { name: "What" });
+    await expect(title).toHaveAttribute("aria-expanded", "false");
+    await expect(title).toBeFocused();
+    await expect.poll(height).toBeLessThan(1);
+
+    await title.click();
+    await expect(title).toHaveAttribute("aria-expanded", "true");
+    await expect.poll(height).toBeGreaterThan(50);
+    await expect(what.getByRole("button", { name: "Looks good" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    // Taking the approval back leaves the part open, without the checkmark title.
+    await what.getByRole("button", { name: "Looks good" }).click();
+    await expect(title).toHaveCount(0);
+    await expect.poll(height).toBeGreaterThan(50);
+  });
+});
+
 test.describe("semantic tour", () => {
   test("starts from the overview", async ({ page }) => {
     await page.goto("/");
@@ -123,21 +299,21 @@ test.describe("semantic tour", () => {
     await expectSpotlight(block);
   });
 
-  test("shows a concern and links it to its code", async ({ page }) => {
+  test("shows a step risk and links it to its code", async ({ page }) => {
     await page.goto("/");
     const flaggedStep = page
-      .getByRole("listitem")
+      .locator('section[aria-labelledby="tour-title"] li')
       .filter({ hasText: "Serve requests from the database" });
-    await expect(flaggedStep).toContainText("Review closely");
+    await expect(flaggedStep).toContainText("Risk");
 
     await page.getByRole("tab", { name: "Semantic-Tour" }).click();
     await openStep(page, "Serve requests from the database");
-    const concern = page.getByRole("complementary", { name: "Review closely" });
-    await expect(concern).toContainText("complete any other user's todo");
+    const risks = page.getByRole("region", { name: "Risks", exact: true });
+    await expect(risks).toContainText("complete any other user's todo");
 
-    await concern.getByRole("button", { name: "Show the code" }).click();
+    await risks.getByRole("button", { name: "Show the code" }).click();
     const block = page.locator("#anchor-2");
-    await expect(block).toContainText("Review closely");
+    await expect(block).toContainText("Risk");
     await expect(block).toContainText("repos.todos.complete(id)");
     await expectInViewBelowHeader(page, block);
     await expectSpotlight(block);
@@ -175,16 +351,23 @@ test.describe("sticky bars", () => {
     });
   }
 
-  test("the step buttons stay at the bottom of the tour", async ({ page }) => {
+  test("the step buttons stay at the bottom of the step panel", async ({ page }) => {
     await openTour(page);
     await openStep(page, "Add user and todo repositories");
     await page.evaluate(() => window.scrollTo(0, 1200));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
 
-    const nav = page.getByRole("navigation", { name: "Step navigation" });
+    const nav = stepDetails(page).getByRole("navigation", { name: "Step navigation" });
     await expect(nav.getByRole("button", { name: "Next step" })).toBeInViewport();
+    const panel = await stepDetails(page).boundingBox();
     const box = await nav.boundingBox();
-    expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(page.viewportSize()?.height);
+    // The buttons end where the panel ends, which stays on screen.
+    expect(
+      Math.abs((panel?.y ?? 0) + (panel?.height ?? 0) - ((box?.y ?? 0) + (box?.height ?? 0))),
+    ).toBeLessThan(20);
+    expect((panel?.y ?? 0) + (panel?.height ?? 0)).toBeLessThanOrEqual(
+      page.viewportSize()?.height ?? 0,
+    );
   });
 });
 

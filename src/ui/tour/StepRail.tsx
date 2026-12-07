@@ -1,18 +1,43 @@
 import { useEffect, useRef } from "react";
 import type { Step } from "../../shared/review";
+import { Checkmark } from "../components/Checkmark";
 import { LabelChip } from "../components/LabelChip";
 import { type LabelToneMap, stepDot } from "../labels";
+import { openPointsText, type StepState, type StepStatus } from "./stepReview";
 
 interface StepRailProps {
   steps: readonly Step[];
   currentIndex: number;
+  /** Where the reviewer stands with each step, by step id. */
+  statuses: ReadonlyMap<string, StepStatus>;
   tones: LabelToneMap;
   onSelect: (stepId: string) => void;
 }
 
+/** The current step's card by state: raised, green when reviewed, peach with open points. */
+const CURRENT: Record<StepState, string> = {
+  "in-progress": "bg-surface shadow-ring",
+  reviewed: "bg-diff-add shadow-[inset_0_0_0_1px_--alpha(var(--color-diff-add-ink)/50%)]",
+  open: "bg-badge-blush shadow-[inset_0_0_0_1px_var(--color-accent-peach)]",
+};
+
+const RING_OFFSET: Record<StepState, string> = {
+  "in-progress": "ring-offset-surface",
+  reviewed: "ring-offset-diff-add",
+  open: "ring-offset-badge-blush",
+};
+
 /** All steps as a horizontal timeline; the current one is raised. */
-export function StepRail({ steps, currentIndex, tones, onSelect }: StepRailProps) {
+export function StepRail({ steps, currentIndex, statuses, tones, onSelect }: StepRailProps) {
   const current = useRef<HTMLButtonElement>(null);
+  // The state of each step when the rail appeared. A marker for that state is
+  // shown without animating it again; a state reached later animates.
+  const initial = useRef(new Map([...statuses].map(([id, status]) => [id, status.state])));
+  useEffect(() => {
+    for (const [id, state] of initial.current) {
+      if (statuses.get(id)?.state !== state) initial.current.delete(id);
+    }
+  }, [statuses]);
 
   // Keep the current step visible when the rail scrolls sideways.
   useEffect(() => {
@@ -26,6 +51,9 @@ export function StepRail({ steps, currentIndex, tones, onSelect }: StepRailProps
         {steps.map((step, index) => {
           const isCurrent = index === currentIndex;
           const isLast = index === steps.length - 1;
+          const status = statuses.get(step.id) ?? { state: "in-progress", openPoints: 0 };
+          const animate = initial.current.get(step.id) !== status.state;
+          const surface = isCurrent ? CURRENT[status.state] : "hover:bg-surface-soft";
 
           return (
             <li key={step.id} className="relative min-w-48 flex-1">
@@ -34,29 +62,35 @@ export function StepRail({ steps, currentIndex, tones, onSelect }: StepRailProps
                 type="button"
                 aria-current={isCurrent ? "step" : undefined}
                 onClick={() => onSelect(step.id)}
-                className={`group flex h-full w-full flex-col items-start rounded-lg p-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-primary ${
-                  isCurrent ? "bg-surface shadow-ring" : "hover:bg-surface-soft"
-                }`}
+                className={`group flex h-full w-full flex-col items-start rounded-lg p-3 text-left transition-[background-color,box-shadow] duration-500 ease-out focus-visible:outline-2 focus-visible:outline-primary motion-reduce:transition-none ${surface}`}
               >
                 <span
                   className={`size-3 rounded-full transition-transform duration-150 group-hover:scale-125 ${stepDot(step.labels, tones)} ${
-                    isCurrent ? "ring-2 ring-primary ring-offset-2 ring-offset-surface" : ""
+                    isCurrent
+                      ? `ring-2 ring-primary ring-offset-2 ${RING_OFFSET[status.state]}`
+                      : ""
                   } ${index > currentIndex ? "opacity-50" : ""}`}
                 />
                 <span className="mt-3 flex flex-wrap items-center gap-2">
                   <span className="font-mono text-caption text-ink-faint">
                     {String(index + 1).padStart(2, "0")}
                   </span>
+                  {status.state === "reviewed" && (
+                    <>
+                      <Checkmark animate={animate} />
+                      <span className="sr-only">Reviewed</span>
+                    </>
+                  )}
+                  {status.state === "open" && (
+                    <OpenPointsMark count={status.openPoints} animate={animate} />
+                  )}
                   {step.labels.map((labelId) => (
                     <LabelChip key={labelId} labelId={labelId} tones={tones} />
                   ))}
-                  {step.concerns.length > 0 && (
-                    <span
-                      title="Review closely"
-                      className="font-mono text-caption text-accent-ember"
-                    >
+                  {step.risks.length > 0 && (
+                    <span title="Risks" className="font-mono text-caption text-accent-ember">
                       <span aria-hidden="true">⚠</span>
-                      <span className="sr-only">Review closely</span>
+                      <span className="sr-only">Risks</span>
                     </span>
                   )}
                 </span>
@@ -77,5 +111,20 @@ export function StepRail({ steps, currentIndex, tones, onSelect }: StepRailProps
         })}
       </ol>
     </nav>
+  );
+}
+
+/** The number of open points in a small ember circle, next to the step number. */
+function OpenPointsMark({ count, animate }: { count: number; animate: boolean }) {
+  return (
+    <span
+      title={openPointsText(count)}
+      className={`grid size-[18px] place-items-center rounded-full bg-accent-ember font-mono text-[11px] leading-none font-medium text-on-primary ${
+        animate ? "animate-check-pop" : ""
+      }`}
+    >
+      <span aria-hidden="true">{count}</span>
+      <span className="sr-only">{openPointsText(count)}</span>
+    </span>
   );
 }

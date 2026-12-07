@@ -1,8 +1,8 @@
 import type { Review } from "../../shared/review";
 import type { LabelToneMap } from "../labels";
+import { ChangeOverview } from "./ChangeOverview";
 import { DiagramPanel } from "./DiagramPanel";
 import { TourEntry } from "./TourEntry";
-import { WhatChanged } from "./WhatChanged";
 
 interface OverviewPageProps {
   review: Review;
@@ -13,7 +13,7 @@ interface OverviewPageProps {
 export function OverviewPage({ review, tones, onOpenStep }: OverviewPageProps) {
   return (
     <div className="space-y-12">
-      <WhatChanged review={review} tones={tones} />
+      <ChangeOverview review={review} tones={tones} onOpenStep={onOpenStep} />
       <TourEntry review={review} tones={tones} onOpenStep={onOpenStep} />
       <DiagramPanel />
     </div>

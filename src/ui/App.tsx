@@ -1,9 +1,10 @@
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { type TabItem, Tabs } from "./components/Tabs";
-import { loadDiff, loadReview } from "./data";
+import { loadReview, reviewFiles } from "./data";
 import { DiffPage } from "./diff/DiffPage";
 import { assignLabelTones } from "./labels";
 import { OverviewPage } from "./overview/OverviewPage";
+import type { StepReviews } from "./tour/stepReview";
 import { TourPage } from "./tour/TourPage";
 
 type TabId = "overview" | "tour" | "diff";
@@ -16,10 +17,12 @@ const TABS: readonly TabItem<TabId>[] = [
 
 export function App() {
   const review = useMemo(loadReview, []);
-  const files = useMemo(loadDiff, []);
+  const files = useMemo(() => reviewFiles(review), [review]);
   const tones = useMemo(() => assignLabelTones(review.labels), [review]);
   const [tab, setTab] = useState<TabId>("overview");
   const [stepId, setStepId] = useState<string | undefined>(review.steps[0]?.id);
+  // The reviewer's approvals and comments. Only in the page until the local server saves them.
+  const [reviews, setReviews] = useState<StepReviews>({});
 
   const openStep = (id: string) => {
     setStepId(id);
@@ -32,8 +35,6 @@ export function App() {
 
   // Code needs room: the tour and the diff use a wider page than the overview.
   const width = tab === "overview" ? "max-w-5xl" : "max-w-7xl";
-  // The tour ends in its sticky step navigation, so it needs less room below.
-  const bottom = tab === "tour" ? "pb-6" : "pb-24";
 
   return (
     <>
@@ -56,7 +57,7 @@ export function App() {
         </div>
       </header>
 
-      <div className={`mx-auto px-6 sm:px-10 ${width} ${bottom}`}>
+      <div className={`mx-auto px-6 sm:px-10 ${width} pb-24`}>
         <main
           key={tab}
           id={`panel-${tab}`}
@@ -75,6 +76,8 @@ export function App() {
               stepId={stepId}
               onStepChange={setStepId}
               onFinish={() => setTab("overview")}
+              reviews={reviews}
+              onReviewsChange={setReviews}
             />
           )}
           {tab === "diff" && <DiffPage files={files} />}
