@@ -14,6 +14,9 @@ await build({
   target: "node22",
   banner: { js: "#!/usr/bin/env node" },
   legalComments: "none",
+  // Smaller, but with the original names so error messages stay readable.
+  minifyWhitespace: true,
+  minifySyntax: true,
   logLevel: "warning",
 });
 

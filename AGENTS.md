@@ -38,14 +38,16 @@ Node 22+ and npm.
 - `npm run typecheck`: TypeScript check
 - `npm run build`: production build of the UI (`dist/ui/`) and the `vr` command (`dist/vr.mjs`)
 - `npm run build:server`: bundle only the `vr` command
+- `npm run build:skill`: build the skill's `vr.mjs` and `ui/` into `skills/visual-review/`; `npm run check:skill` fails if the committed build is out of date
 - `npm run vr -- <command>`: run the built `vr` command (`build`, `serve`, `status`, `stop`, `wait`, `answer`, `help`); run it inside the repository whose branch you review
 
-Before committing, run `npm run lint && npm run typecheck && npm test`, and `npm run test:e2e` after UI changes.
+Before committing, run `npm run lint && npm run typecheck && npm test`, and `npm run test:e2e` after UI changes. After changing anything in `src/`, run `npm run build:skill` and commit the rebuilt `skills/visual-review/` with it.
 
 ## Project docs
 
 - `docs/decisions.md`: architecture and stack decisions. Read it before structural changes.
 - `wireframe/`: wireframes of the UI screens.
+- `skills/visual-review/`: the skill users install. `SKILL.md` (the agent's instructions) and `review-format.md` (how to write a review) are written by hand; `vr.mjs` and `ui/` are built.
 
 ## Working rules
 
