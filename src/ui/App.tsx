@@ -4,13 +4,19 @@ import {
   type BoxId,
   type BoxReview,
   boxReview,
+  type ChatEntry,
   type Session,
+  SessionSchema,
   type StepReviews,
+  thread,
   withBoxReview,
 } from "../shared/session";
+import { api, token } from "./api";
+import { ChatDrawer } from "./chat/ChatDrawer";
 import { type TabItem, Tabs } from "./components/Tabs";
 import { loadReview, reviewFiles } from "./data";
 import { DiffPage } from "./diff/DiffPage";
+import { type AgentStatus, useServerEvents } from "./events";
 import { assignLabelTones } from "./labels";
 import { OverviewPage } from "./overview/OverviewPage";
 import { loadSession, type SaveState, useSessionSaver } from "./session";
@@ -81,6 +87,18 @@ function ReviewApp({ review, session }: ReviewAppProps) {
   // The reviewer's approvals and comments, saved to the server as they change.
   const [reviews, setReviews] = useState<StepReviews>(session?.steps ?? {});
   const saver = useSessionSaver();
+  // The conversation with the agent, kept current by the server's events.
+  const [chat, setChat] = useState<readonly ChatEntry[]>(session?.chat ?? []);
+  const [agent, setAgent] = useState<AgentStatus>({ listening: false });
+  const [chatAbout, setChatAbout] = useState<{ stepId: string; box: BoxId } | undefined>();
+  useServerEvents({ onSession: (next) => setChat(next.chat), onAgent: setAgent });
+
+  const ask = async (stepId: string, box: BoxId, text: string) => {
+    const updated = SessionSchema.parse(await api("POST", "/api/questions", { stepId, box, text }));
+    setChat(updated.chat);
+  };
+  const chatStepIndex = review.steps.findIndex((step) => step.id === chatAbout?.stepId);
+  const chatStep = review.steps[chatStepIndex];
 
   const changeBox = (step: string, box: BoxId, value: BoxReview) => {
     const before = boxReview(reviews, step, box);
@@ -150,11 +168,26 @@ function ReviewApp({ review, session }: ReviewAppProps) {
               onFinish={() => setTab("overview")}
               reviews={reviews}
               onBoxReview={changeBox}
+              chat={chat}
+              onAsk={token ? (stepId, box) => setChatAbout({ stepId, box }) : undefined}
             />
           )}
           {tab === "diff" && <DiffPage files={files} />}
         </main>
       </div>
+
+      {chatAbout && chatStep && (
+        <ChatDrawer
+          key={`${chatAbout.stepId}:${chatAbout.box}`}
+          step={chatStep}
+          stepNumber={chatStepIndex + 1}
+          box={chatAbout.box}
+          entries={thread(chat, chatAbout.stepId, chatAbout.box)}
+          agent={agent}
+          onAsk={(text) => ask(chatAbout.stepId, chatAbout.box, text)}
+          onClose={() => setChatAbout(undefined)}
+        />
+      )}
     </>
   );
 }

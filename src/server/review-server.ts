@@ -1,10 +1,20 @@
 import { randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";
-import type { z } from "zod";
+import { z } from "zod";
 import { ReviewSchema } from "../shared/review";
-import { BoxIdSchema, BoxReviewSchema, PositionSchema, withBoxReview } from "../shared/session";
+import {
+  BoxIdSchema,
+  BoxReviewSchema,
+  PositionSchema,
+  QuestionSchema,
+  type Session,
+  withBoxReview,
+} from "../shared/session";
+import { AgentChannel } from "./agent-channel";
+import { EventHub } from "./events";
 import { FileError, formatIssues, readJsonFile } from "./files";
 import { createServer, HttpError, listen, type Route, readJson } from "./http";
+import { questionPrompt } from "./prompt";
 import { SessionStore } from "./session-store";
 import { removeServerInfo, writeServerInfo } from "./state";
 
@@ -42,6 +52,10 @@ export interface ReviewServer {
 }
 
 export const DEFAULT_IDLE_MS = 4 * 60 * 60 * 1000;
+
+const AnswerSchema = z.object({
+  text: z.string().trim().min(1, "The answer is empty.").max(100_000),
+});
 
 /** The session file belongs next to its review: `.visual-review/<branch>/session.json`. */
 export function sessionFileFor(review: string): string {
@@ -81,6 +95,19 @@ export async function startReviewServer(options: ReviewServerOptions): Promise<R
     sessionFileFor(options.review),
     initialReview.change.fingerprint,
   );
+  const hub = new EventHub();
+  const channel = new AgentChannel((status) => hub.broadcast("agent", status));
+  // Questions nobody answered before the server stopped are still open.
+  for (const entry of session.current.chat) {
+    if (entry.answer === undefined) channel.push({ kind: "question", id: entry.id });
+  }
+
+  /** Saves a session change and tells the open pages. */
+  const change = async (update: (s: Session) => Session) => {
+    const updated = await session.update(update);
+    hub.broadcast("session", updated);
+    return updated;
+  };
 
   const routes: Route[] = [
     { method: "GET", path: "/api/health", handler: () => ({ ok: true }) },
@@ -97,7 +124,7 @@ export async function startReviewServer(options: ReviewServerOptions): Promise<R
         const box = parse(BoxIdSchema, params.box);
         const value = parse(BoxReviewSchema, await readJson(req));
         const stepId = params.stepId ?? "";
-        return session.update((s) => ({ ...s, steps: withBoxReview(s.steps, stepId, box, value) }));
+        return change((s) => ({ ...s, steps: withBoxReview(s.steps, stepId, box, value) }));
       },
     },
     {
@@ -105,7 +132,70 @@ export async function startReviewServer(options: ReviewServerOptions): Promise<R
       path: "/api/session/position",
       handler: async ({ req }) => {
         const position = parse(PositionSchema, await readJson(req));
-        return session.update((s) => ({ ...s, position }));
+        return change((s) => ({ ...s, position }));
+      },
+    },
+    {
+      method: "GET",
+      path: "/api/events",
+      tokenInQuery: true,
+      handler: ({ res }) => {
+        hub.open(res, [
+          { event: "session", data: session.current },
+          { event: "agent", data: channel.status },
+        ]);
+      },
+    },
+    {
+      method: "POST",
+      path: "/api/questions",
+      handler: async ({ req }) => {
+        const { stepId, box, text } = parse(QuestionSchema, await readJson(req));
+        let id = "";
+        const updated = await change((s) => {
+          id = `q-${s.chat.length + 1}`;
+          const entry = { id, stepId, box, question: text, askedAt: new Date().toISOString() };
+          return { ...s, chat: [...s.chat, entry] };
+        });
+        channel.push({ kind: "question", id });
+        return updated;
+      },
+    },
+    {
+      method: "GET",
+      path: "/api/agent/next",
+      handler: async ({ url }) => {
+        const seconds = Number(url.searchParams.get("timeout") ?? "50");
+        const clamped = Math.min(120, Math.max(1, Number.isFinite(seconds) ? seconds : 50));
+        const result = await channel.next(clamped * 1000, {
+          fresh: url.searchParams.get("fresh") === "1",
+          name: url.searchParams.get("agent") ?? undefined,
+        });
+        if (result.kind !== "question") return result;
+        const entry = session.current.chat.find((other) => other.id === result.id);
+        if (!entry) return { kind: "idle" };
+        const review = await loadReview(options.review);
+        return { ...result, prompt: questionPrompt(review, session.current.chat, entry) };
+      },
+    },
+    {
+      method: "POST",
+      path: "/api/agent/answers/:id",
+      handler: async ({ req, params }) => {
+        const { text } = parse(AnswerSchema, await readJson(req));
+        const id = params.id ?? "";
+        if (!session.current.chat.some((entry) => entry.id === id)) {
+          throw new HttpError(404, `There is no question "${id}".`);
+        }
+        const answeredAt = new Date().toISOString();
+        await change((s) => ({
+          ...s,
+          chat: s.chat.map((entry) =>
+            entry.id === id ? { ...entry, answer: text, answeredAt } : entry,
+          ),
+        }));
+        channel.settle({ kind: "question", id });
+        return { ok: true };
       },
     },
     {
@@ -139,6 +229,8 @@ export async function startReviewServer(options: ReviewServerOptions): Promise<R
   function close(): Promise<void> {
     stopping ??= (async () => {
       clearInterval(idleCheck);
+      channel.close();
+      hub.close();
       await new Promise<void>((resolve) => {
         server.close(() => resolve());
         server.closeAllConnections();

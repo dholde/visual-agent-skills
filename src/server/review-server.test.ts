@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { sampleReview } from "../ui/fixtures/sample";
@@ -96,6 +97,7 @@ describe("the review server", () => {
       schemaVersion: 1,
       reviewFingerprint: sampleReview().change.fingerprint,
       steps: {},
+      chat: [],
     });
 
     const saved = await rawRequest(running.port, {
@@ -141,4 +143,105 @@ describe("the review server", () => {
     expect(badBody.status).toBe(400);
     expect(JSON.parse(badBody.body).error).toMatch(/checked/);
   });
+
+  it("passes a question to the agent and its answer back to the page", async () => {
+    const { root, review } = repoWithReview();
+    running = await startReviewServer({ root, branch: "feature/x", review });
+    const port = running.port;
+    const headers = { authorization: `Bearer ${running.token}` };
+    const events = openEvents(port, running.token);
+
+    const waiting = rawRequest(port, {
+      path: "/api/agent/next?timeout=5&fresh=1&agent=Claude%20Code",
+      headers,
+    });
+    const asked = await rawRequest(port, {
+      method: "POST",
+      path: "/api/questions",
+      headers,
+      body: JSON.stringify({
+        stepId: "serve-requests-from-database",
+        box: "risks",
+        text: "How do I fix it?",
+      }),
+    });
+    expect(asked.status).toBe(200);
+
+    const question = JSON.parse((await waiting).body);
+    expect(question).toMatchObject({ kind: "question", id: "q-1" });
+    expect(question.prompt).toContain("Question:\nHow do I fix it?");
+
+    const answered = await rawRequest(port, {
+      method: "POST",
+      path: "/api/agent/answers/q-1",
+      headers,
+      body: JSON.stringify({ text: "Check the owner in the update." }),
+    });
+    expect(answered.status).toBe(200);
+
+    const session = JSON.parse(readFileSync(join(dirname(review), "session.json"), "utf8"));
+    expect(session.chat).toEqual([
+      expect.objectContaining({ id: "q-1", answer: "Check the owner in the update." }),
+    ]);
+    await expect.poll(() => events.text()).toContain('"answer":"Check the owner in the update."');
+    expect(events.text()).toContain('event: agent\ndata: {"listening":true,"name":"Claude Code"}');
+    events.close();
+
+    const unknown = await rawRequest(port, {
+      method: "POST",
+      path: "/api/agent/answers/q-9",
+      headers,
+      body: JSON.stringify({ text: "x" }),
+    });
+    expect(unknown.status).toBe(404);
+  });
+
+  it("hands questions that were never answered to the agent after a restart", async () => {
+    const { root, review } = repoWithReview();
+    writeFileSync(
+      join(dirname(review), "session.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        reviewFingerprint: "sha256:old",
+        steps: {},
+        chat: [
+          {
+            id: "q-1",
+            stepId: "add-repositories",
+            box: "why",
+            question: "Why classes?",
+            askedAt: "2026-12-07T10:00:00Z",
+          },
+        ],
+      }),
+    );
+    running = await startReviewServer({ root, branch: "feature/x", review });
+
+    const next = await rawRequest(running.port, {
+      path: "/api/agent/next?timeout=1&fresh=1",
+      headers: { authorization: `Bearer ${running.token}` },
+    });
+
+    expect(JSON.parse(next.body)).toMatchObject({ kind: "question", id: "q-1" });
+  });
 });
+
+/** Reads the server's event stream in the background. */
+function openEvents(port: number, token: string) {
+  let received = "";
+  const req = httpRequest(
+    {
+      host: "127.0.0.1",
+      port,
+      path: `/api/events?token=${token}`,
+      headers: { host: `127.0.0.1:${port}` },
+    },
+    (res) =>
+      res.on("data", (chunk: Buffer) => {
+        received += chunk.toString("utf8");
+      }),
+  );
+  req.on("error", () => {});
+  req.end();
+  return { text: () => received, close: () => req.destroy() };
+}

@@ -13,6 +13,10 @@ interface ReviewSectionProps {
   warm?: boolean;
   value: BoxReview;
   onChange: (value: BoxReview) => void;
+  /** Opens the chat about this part; without it (no server) the option is off. */
+  onAsk?: () => void;
+  /** Questions asked about this part so far. */
+  questions?: number;
   children: ReactNode;
 }
 
@@ -38,6 +42,8 @@ export function ReviewSection({
   warm = false,
   value,
   onChange,
+  onAsk,
+  questions = 0,
   children,
 }: ReviewSectionProps) {
   const headingId = `box-${box}-title`;
@@ -167,15 +173,25 @@ export function ReviewSection({
               <span aria-hidden="true">✎</span>
               Comment
             </button>
-            <button
-              type="button"
-              disabled
-              title="The chat comes with the local server"
-              className={`${OPTION} cursor-not-allowed border-hairline bg-transparent text-ink-faint`}
-            >
-              <span aria-hidden="true">↗</span>
-              Ask the agent
-            </button>
+            {onAsk ? (
+              <button type="button" onClick={onAsk} className={`${OPTION} ${OPTION_IDLE}`}>
+                <span aria-hidden="true">↗</span>
+                Ask the agent
+                {questions > 0 && (
+                  <span className="font-mono text-caption text-ink-muted">· {questions}</span>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled
+                title="The chat needs the review server (vr serve)"
+                className={`${OPTION} cursor-not-allowed border-hairline bg-transparent text-ink-faint`}
+              >
+                <span aria-hidden="true">↗</span>
+                Ask the agent
+              </button>
+            )}
           </fieldset>
 
           {showComment && (

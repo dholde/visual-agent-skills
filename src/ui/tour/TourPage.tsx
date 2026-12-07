@@ -5,8 +5,10 @@ import {
   type BoxId,
   type BoxReview,
   boxReview,
+  type ChatEntry,
   type StepReviews,
   stepStatus,
+  thread,
 } from "../../shared/session";
 import { type Spotlight, spotlightOn } from "../components/SpotlightMark";
 import type { LabelToneMap } from "../labels";
@@ -25,6 +27,10 @@ interface TourPageProps {
   /** The reviewer's approvals and comments; kept by the app so they survive tab changes. */
   reviews: StepReviews;
   onBoxReview: (stepId: string, box: BoxId, value: BoxReview) => void;
+  /** The conversation with the agent, to count the questions per part. */
+  chat: readonly ChatEntry[];
+  /** Opens the chat about a part; undefined without a server. */
+  onAsk?: (stepId: string, box: BoxId) => void;
 }
 
 const BUTTON =
@@ -40,6 +46,8 @@ export function TourPage({
   onFinish,
   reviews,
   onBoxReview,
+  chat,
+  onAsk,
 }: TourPageProps) {
   const { steps } = review;
   const found = steps.findIndex((step) => step.id === stepId);
@@ -111,6 +119,8 @@ export function TourPage({
           onOpenAnchor={(anchorIndex) => openAnchor(step.id, anchorIndex)}
           boxReview={(box) => boxReview(reviews, step.id, box)}
           onBoxReview={(box, value) => onBoxReview(step.id, box, value)}
+          onAsk={onAsk ? (box) => onAsk(step.id, box) : undefined}
+          questions={(box) => thread(chat, step.id, box).length}
           status={stepStatus(reviews, step.id)}
           footer={
             <nav aria-label="Step navigation" className="flex items-center justify-end gap-3">

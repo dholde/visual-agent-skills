@@ -89,4 +89,41 @@ describe("vr serve and vr stop", () => {
     expect(result.code).toBe(1);
     expect(result.stderr).toMatch(/is not inside a git repository/);
   });
+
+  it("waits for a question, answers it and waits again", async () => {
+    const root = repoWithReview();
+    await run(root, "serve", "--no-open");
+    const info = await readServerInfo(root);
+    const headers = { authorization: `Bearer ${info?.token}` };
+
+    const waiting = run(root, "wait", "--timeout", "10", "--agent", "Test agent");
+    await new Promise((done) => setTimeout(done, 300));
+    await rawRequest(info?.port ?? 0, {
+      method: "POST",
+      path: "/api/questions",
+      headers,
+      body: JSON.stringify({ stepId: "add-repositories", box: "why", text: "Why two classes?" }),
+    });
+
+    const question = await waiting;
+    expect(question.code).toBe(0);
+    expect(question.stdout).toMatch(/^question q-1\n\nThe reviewer asked a question/);
+    expect(question.stdout).toContain("Why two classes?");
+
+    const answerFile = join(tempDir(), "answer.md");
+    writeFileSync(answerFile, "One per table keeps the queries small.");
+    const answered = await run(root, "answer", "q-1", answerFile, "--timeout", "1");
+    expect(answered.stdout).toContain("Sent the answer to q-1.");
+    expect(answered.stdout.trim().endsWith("idle")).toBe(true);
+
+    const session = await rawRequest(info?.port ?? 0, { path: "/api/session", headers });
+    expect(JSON.parse(session.body).chat[0].answer).toBe("One per table keeps the queries small.");
+  }, 20_000);
+
+  it("explains vr wait without a running server", async () => {
+    const result = await run(tempRepo(), "wait", "--timeout", "1");
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("No review server is running for this worktree.");
+  });
 });

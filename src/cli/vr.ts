@@ -1,3 +1,4 @@
+import { answerCommand, waitCommand } from "./agent";
 import { parseArgs, UsageError } from "./args";
 import { buildCommand } from "./build";
 import { serveCommand, stopCommand } from "./serve";
@@ -24,6 +25,12 @@ Commands:
       Run the review server in this terminal until it is stopped.
   stop
       Stop the review server of this worktree.
+  wait [--timeout <seconds>] [--agent <name>]
+      Wait for the reviewer: prints "question <id>" with a prompt to answer,
+      "review" with the finished review, "replaced" if another vr wait took
+      over, or "idle" after --timeout seconds without anything.
+  answer <id> <file> [--timeout <seconds>] [--agent <name>]
+      Send the answer in <file> to question <id>, then wait like vr wait.
   help
       Show this text.
 `;
@@ -56,6 +63,12 @@ export async function main(argv: readonly string[]): Promise<number> {
         return 0;
       case "stop":
         await stopCommand(args);
+        return 0;
+      case "wait":
+        await waitCommand(args);
+        return 0;
+      case "answer":
+        await answerCommand(args);
         return 0;
       default:
         throw new UsageError(`Unknown command "${args.command}".\n\n${USAGE}`);

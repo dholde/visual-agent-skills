@@ -13,7 +13,12 @@ describe("SessionStore", () => {
     const file = join(tempDir(), "feature", "x", "session.json");
     const store = await SessionStore.open(file, "sha256:a");
 
-    expect(store.current).toEqual({ schemaVersion: 1, reviewFingerprint: "sha256:a", steps: {} });
+    expect(store.current).toEqual({
+      schemaVersion: 1,
+      reviewFingerprint: "sha256:a",
+      steps: {},
+      chat: [],
+    });
 
     await store.update((s) => ({
       ...s,

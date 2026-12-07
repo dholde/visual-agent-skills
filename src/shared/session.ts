@@ -33,6 +33,26 @@ export type StepReviews = Readonly<Record<string, Partial<Record<BoxId, BoxRevie
 
 export const PositionSchema = z.object({ stepId: z.string().min(1) });
 
+/** A question the reviewer asked the agent about one part of a step, and its answer. */
+export const ChatEntrySchema = z.object({
+  id: z.string().min(1),
+  stepId: z.string().min(1),
+  box: BoxIdSchema,
+  question: z.string().min(1),
+  askedAt: z.string(),
+  answer: z.string().optional(),
+  answeredAt: z.string().optional(),
+});
+
+export type ChatEntry = z.infer<typeof ChatEntrySchema>;
+
+/** What the page sends to ask a question. */
+export const QuestionSchema = z.object({
+  stepId: z.string().min(1),
+  box: BoxIdSchema,
+  text: z.string().trim().min(1, "The question is empty.").max(20_000),
+});
+
 export const SessionSchema = z.object({
   schemaVersion: z.literal(1),
   /** The fingerprint of the review this session was last used with. */
@@ -40,13 +60,28 @@ export const SessionSchema = z.object({
   /** The step the reviewer had open last. */
   position: PositionSchema.optional(),
   steps: StepReviewsSchema.default({}),
+  /** The conversation with the agent, oldest first (docs/decisions.md #4, #8). */
+  chat: z.array(ChatEntrySchema).default([]),
 });
 
 export type Session = z.infer<typeof SessionSchema>;
 
 export function emptySession(reviewFingerprint: string): Session {
-  return { schemaVersion: 1, reviewFingerprint, steps: {} };
+  return { schemaVersion: 1, reviewFingerprint, steps: {}, chat: [] };
 }
+
+/** The questions and answers about one part of a step. */
+export function thread(chat: readonly ChatEntry[], stepId: string, box: BoxId): ChatEntry[] {
+  return chat.filter((entry) => entry.stepId === stepId && entry.box === box);
+}
+
+/** The display name of a part. */
+export const BOX_TITLES: Record<BoxId, string> = {
+  what: "What",
+  why: "Why",
+  risks: "Risks",
+  tests: "Test coverage",
+};
 
 export const EMPTY_BOX: BoxReview = { checked: false, comment: "" };
 

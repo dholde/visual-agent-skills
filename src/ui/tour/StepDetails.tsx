@@ -17,6 +17,10 @@ interface StepDetailsProps {
   onBoxReview: (box: BoxId, value: BoxReview) => void;
   /** Reviewed (green), open points (peach) or still in progress. */
   status: StepStatus;
+  /** Opens the chat about a part; undefined without a server. */
+  onAsk?: (box: BoxId) => void;
+  /** How many questions were asked about each part. */
+  questions: (box: BoxId) => number;
   /** The step navigation, kept at the bottom of the panel. */
   footer: ReactNode;
 }
@@ -75,6 +79,8 @@ export function StepDetails({
   onBoxReview,
   status,
   footer,
+  onAsk,
+  questions,
 }: StepDetailsProps) {
   const pad = (n: number) => String(n).padStart(2, "0");
   const panel = useRef<HTMLElement>(null);
@@ -82,6 +88,8 @@ export function StepDetails({
   const boxProps = (box: BoxId) => ({
     value: boxReview(box),
     onChange: (value: BoxReview) => onBoxReview(box, value),
+    onAsk: onAsk ? () => onAsk(box) : undefined,
+    questions: questions(box),
   });
 
   return (

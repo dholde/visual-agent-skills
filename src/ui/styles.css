@@ -113,6 +113,8 @@
   --animate-spotlight: spotlight 3.2s ease-in-out forwards;
   /* Draws the checkmark of an approved step part (an SVG path with pathLength 1). */
   --animate-check-draw: check-draw 480ms 120ms cubic-bezier(0.65, 0, 0.35, 1) both;
+  /* The chat panel slides in from the right. */
+  --animate-slide-in: slide-in 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
   /* Lets the circle behind that checkmark appear. */
   --animate-check-pop: check-pop 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 
@@ -151,6 +153,17 @@
     }
     to {
       stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes slide-in {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
     }
   }
 
@@ -216,6 +229,7 @@
     --animate-fade: none;
     --animate-check-draw: none;
     --animate-check-pop: none;
+    --animate-slide-in: none;
     /* No pulsing: the highlight just stays for a moment. */
     --animate-spotlight: spotlight-still 3.2s linear forwards;
   }

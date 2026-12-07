@@ -4,6 +4,9 @@ import { E2E_TOKEN } from "../playwright.config";
 /** The UI served by the real `vr` server (project "server"). */
 
 test.describe("served by vr", () => {
+  // The tests share one server and its session (e.g. the step open last), so one at a time.
+  test.describe.configure({ mode: "serial" });
+
   test("loads the review from the server and keeps the token out of the address", async ({
     page,
   }) => {
@@ -56,5 +59,45 @@ test.describe("served by vr", () => {
       "Use a test database in CI.",
     );
     await expect(part("Test coverage").getByText("Open", { exact: true })).toBeVisible();
+  });
+
+  test("asks the agent about a part and shows the answer live", async ({ page, request }) => {
+    await page.goto(`/#token=${E2E_TOKEN}`);
+    await page.getByRole("tab", { name: "Semantic-Tour" }).click();
+    await page
+      .getByRole("navigation", { name: "Tour steps" })
+      .getByRole("button", { name: /Serve requests from the database/ })
+      .click();
+    const risks = page
+      .locator('section[aria-labelledby="step-title"]')
+      .getByRole("region", { name: "Risks", exact: true });
+
+    await risks.getByRole("button", { name: "Ask the agent" }).click();
+    const drawer = page.getByRole("complementary", { name: "Risks" });
+    await expect(drawer).toContainText("No agent is listening yet.");
+    await drawer
+      .getByRole("textbox", { name: "Your question" })
+      .fill("Is this new in this change?");
+    await drawer.getByRole("button", { name: "Send" }).click();
+    await expect(drawer).toContainText("Waiting for the agent…");
+
+    // The test plays the agent, the way vr wait and vr answer do.
+    const auth = { Authorization: `Bearer ${E2E_TOKEN}` };
+    const next = await request.get("/api/agent/next?timeout=5&fresh=1&agent=Test%20agent", {
+      headers: auth,
+    });
+    const question = await next.json();
+    expect(question.prompt).toContain("Is this new in this change?");
+    await expect(drawer).toContainText("Test agent is listening.");
+    await request.post(`/api/agent/answers/${question.id}`, {
+      headers: auth,
+      data: { text: "Yes. The old completeTodo checked the owner." },
+    });
+
+    await expect(drawer).toContainText("Yes. The old completeTodo checked the owner.");
+    await expect(drawer).not.toContainText("Waiting for the agent…");
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expect(risks.getByRole("button", { name: /Ask the agent/ })).toContainText("· 1");
   });
 });
