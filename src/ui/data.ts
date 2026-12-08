@@ -1,6 +1,6 @@
 import { type DiffFile, parseDiff } from "../shared/diff";
 import { type Review, ReviewSchema } from "../shared/review";
-import { api, token } from "./api";
+import { client, token } from "./api";
 
 /**
  * Loads the review to show: from the local server when the page was opened
@@ -8,7 +8,7 @@ import { api, token } from "./api";
  * (docs/decisions.md #35).
  */
 export async function loadReview(): Promise<Review> {
-  if (token) return ReviewSchema.parse(await api("GET", "/api/data"));
+  if (token) return client.loadData(ReviewSchema);
   if (import.meta.env.DEV) {
     const { sampleReview } = await import("./fixtures/sample");
     return sampleReview();

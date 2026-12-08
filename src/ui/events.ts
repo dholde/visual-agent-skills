@@ -1,36 +1,22 @@
-import { useEffect, useRef } from "react";
+import type { AgentStatus } from "../sdk/client";
+import { useRuntimeEvents } from "../sdk/react";
 import { type Session, SessionSchema } from "../shared/session";
-import { token } from "./api";
+import { client } from "./api";
 
-/** What the server says about the agent (src/runtime/agent-channel.ts). */
-export interface AgentStatus {
-  listening: boolean;
-  name?: string;
-}
+export type { AgentStatus } from "../sdk/client";
 
 interface Handlers {
   onState: (session: Session) => void;
   onAgent: (status: AgentStatus) => void;
 }
 
-/**
- * Listens to the server's event stream: the session after each change and
- * whether an agent is listening. The browser reconnects on its own.
- */
+/** The session after each change and whether an agent is listening, from the server's events. */
 export function useServerEvents(handlers: Handlers): void {
-  const latest = useRef(handlers);
-  latest.current = handlers;
-
-  useEffect(() => {
-    if (!token) return;
-    const source = new EventSource(`/api/events?token=${encodeURIComponent(token)}`);
-    source.addEventListener("state", (event) => {
-      const parsed = SessionSchema.safeParse(JSON.parse((event as MessageEvent<string>).data));
-      if (parsed.success) latest.current.onState(parsed.data);
-    });
-    source.addEventListener("agent", (event) => {
-      latest.current.onAgent(JSON.parse((event as MessageEvent<string>).data) as AgentStatus);
-    });
-    return () => source.close();
-  }, []);
+  useRuntimeEvents(client, {
+    state: (state) => {
+      const parsed = SessionSchema.safeParse(state);
+      if (parsed.success) handlers.onState(parsed.data);
+    },
+    agent: handlers.onAgent,
+  });
 }

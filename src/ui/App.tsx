@@ -11,7 +11,7 @@ import {
   thread,
   withBoxReview,
 } from "../shared/session";
-import { api, token } from "./api";
+import { client, token } from "./api";
 import { ChatDrawer } from "./chat/ChatDrawer";
 import { type TabItem, Tabs } from "./components/Tabs";
 import { loadReview, reviewFiles } from "./data";
@@ -103,14 +103,12 @@ function ReviewApp({ review, session }: ReviewAppProps) {
   });
 
   const finish = async () => {
-    const updated = SessionSchema.parse(await api("POST", "/api/actions/finish"));
+    const updated = SessionSchema.parse(await client.action("finish"));
     setFinishedAt(updated.finishedAt);
   };
 
   const ask = async (stepId: string, box: BoxId, text: string) => {
-    const updated = SessionSchema.parse(
-      await api("POST", "/api/actions/ask", { stepId, box, text }),
-    );
+    const updated = SessionSchema.parse(await client.action("ask", { stepId, box, text }));
     setChat(updated.chat);
   };
   const chatStepIndex = review.steps.findIndex((step) => step.id === chatAbout?.stepId);
