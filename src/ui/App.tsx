@@ -95,7 +95,7 @@ function ReviewApp({ review, session }: ReviewAppProps) {
   const [chatAbout, setChatAbout] = useState<{ stepId: string; box: BoxId } | undefined>();
   const [finishedAt, setFinishedAt] = useState<string | undefined>(session?.finishedAt);
   useServerEvents({
-    onSession: (next) => {
+    onState: (next) => {
       setChat(next.chat);
       setFinishedAt(next.finishedAt);
     },
@@ -103,12 +103,14 @@ function ReviewApp({ review, session }: ReviewAppProps) {
   });
 
   const finish = async () => {
-    const updated = SessionSchema.parse(await api("POST", "/api/finish"));
+    const updated = SessionSchema.parse(await api("POST", "/api/actions/finish"));
     setFinishedAt(updated.finishedAt);
   };
 
   const ask = async (stepId: string, box: BoxId, text: string) => {
-    const updated = SessionSchema.parse(await api("POST", "/api/questions", { stepId, box, text }));
+    const updated = SessionSchema.parse(
+      await api("POST", "/api/actions/ask", { stepId, box, text }),
+    );
     setChat(updated.chat);
   };
   const chatStepIndex = review.steps.findIndex((step) => step.id === chatAbout?.stepId);
@@ -117,14 +119,18 @@ function ReviewApp({ review, session }: ReviewAppProps) {
   const changeBox = (step: string, box: BoxId, value: BoxReview) => {
     const before = boxReview(reviews, step, box);
     setReviews((current) => withBoxReview(current, step, box, value));
-    const path = `/api/session/steps/${encodeURIComponent(step)}/${box}`;
     // Typing is saved when it pauses; approvals at once.
-    saver.save(`box:${step}:${box}`, path, value, value.comment !== before.comment ? 400 : 0);
+    saver.save(
+      `box:${step}:${box}`,
+      "set-box",
+      { stepId: step, box, ...value },
+      value.comment !== before.comment ? 400 : 0,
+    );
   };
 
   const changeStep = (id: string) => {
     setStepId(id);
-    saver.save("position", "/api/session/position", { stepId: id }, 300);
+    saver.save("position", "set-position", { stepId: id }, 300);
   };
 
   const openStep = (id: string) => {

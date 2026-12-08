@@ -9,21 +9,23 @@ import { api, token } from "./api";
 
 export async function loadSession(): Promise<Session | undefined> {
   if (!token) return undefined;
-  return SessionSchema.parse(await api("GET", "/api/session"));
+  return SessionSchema.parse(await api("GET", "/api/state"));
 }
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
 interface Pending {
-  path: string;
-  body: unknown;
+  /** The server action, e.g. "set-box". */
+  action: string;
+  payload: unknown;
 }
 
 const RETRY_MS = 3000;
 
 /**
- * Saves session changes. Each change has a key; a newer change with the same
- * key replaces one that is still waiting. Failed saves are retried.
+ * Saves session changes through the server's actions. Each change has a key;
+ * a newer change with the same key replaces one that is still waiting. Failed
+ * saves are retried.
  */
 export function useSessionSaver() {
   const [state, setState] = useState<SaveState>("idle");
@@ -39,7 +41,7 @@ export function useSessionSaver() {
     running.current++;
     setState("saving");
     try {
-      await api("PUT", change.path, change.body);
+      await api("POST", `/api/actions/${change.action}`, change.payload);
       running.current--;
       if (running.current === 0 && pending.current.size === 0) setState("saved");
     } catch {
@@ -57,9 +59,9 @@ export function useSessionSaver() {
   }, []);
 
   const save = useCallback(
-    (key: string, path: string, body: unknown, delayMs = 0) => {
+    (key: string, action: string, payload: unknown, delayMs = 0) => {
       if (!token) return;
-      pending.current.set(key, { path, body });
+      pending.current.set(key, { action, payload });
       const timer = timers.current.get(key);
       if (timer) clearTimeout(timer);
       timers.current.set(
@@ -76,7 +78,7 @@ export function useSessionSaver() {
     const onHide = () => {
       for (const [key, change] of pending.current) {
         clearTimeout(timers.current.get(key));
-        void api("PUT", change.path, change.body, true).catch(() => {});
+        void api("POST", `/api/actions/${change.action}`, change.payload, true).catch(() => {});
       }
       pending.current.clear();
     };

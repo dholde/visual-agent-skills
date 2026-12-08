@@ -2,9 +2,10 @@ import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readServerInfo } from "../server/state";
-import { git, rawRequest, tempRepo } from "../server/testing";
+import { readServerInfo } from "../runtime/state";
+import { git, rawRequest, tempRepo } from "../runtime/testing";
 import { DraftSchema } from "../shared/review";
+import { LAYOUT } from "./layout";
 
 /**
  * A smoke test of the skill folder as `npx skills add` installs it: the
@@ -85,13 +86,13 @@ describe("the skill folder", () => {
     const served = await vr(repo, "serve", "--no-open");
     expect(served.code).toBe(0);
     try {
-      const info = await readServerInfo(repo);
+      const info = await readServerInfo(LAYOUT, repo);
       const port = info?.port ?? 0;
       const page = await rawRequest(port, { path: "/" });
       expect(page.status).toBe(200);
       expect(page.body).toContain('<div id="root">');
       const review = await rawRequest(port, {
-        path: "/api/review",
+        path: "/api/data",
         headers: { authorization: `Bearer ${info?.token}` },
       });
       expect(JSON.parse(review.body).title).toBe("Change a");

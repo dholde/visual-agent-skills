@@ -1,15 +1,15 @@
 import { readFile, rm } from "node:fs/promises";
 import { relative, resolve } from "node:path";
-import { hasUncommittedChanges, readChange } from "../server/change";
-import { formatIssues, writeJsonAtomic } from "../server/files";
-import { currentBranch, defaultBase, repoRoot } from "../server/git";
-import { draftFile, reviewFile } from "../server/paths";
-import { ensureLocalIgnore } from "../server/state";
+import { type ParsedArgs, stringFlag, UsageError } from "../runtime/args";
+import { CommandError } from "../runtime/errors";
+import { formatIssues, writeJsonAtomic } from "../runtime/files";
+import { currentBranch, defaultBase, repoRoot } from "../runtime/git";
+import { ensureLocalIgnore } from "../runtime/state";
 import { assembleReview, checkDraft } from "../shared/build";
 import { parseDiff } from "../shared/diff";
 import { DraftSchema, ReviewSchema } from "../shared/review";
-import { type ParsedArgs, stringFlag, UsageError } from "./args";
-import { CommandError } from "./errors";
+import { hasUncommittedChanges, readChange } from "./change";
+import { draftFile, LAYOUT, reviewFile } from "./layout";
 
 /**
  * `vr build`: turns the agent's draft into review.json. It reads the change
@@ -75,7 +75,7 @@ export async function buildCommand(args: ParsedArgs, cwd = process.cwd()): Promi
     ),
   );
   const target = reviewFile(root, branch);
-  await ensureLocalIgnore(root);
+  await ensureLocalIgnore(LAYOUT, root);
   await writeJsonAtomic(target, review);
   await rm(draftPath, { force: true });
 

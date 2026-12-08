@@ -28,8 +28,8 @@ test.describe("served by vr", () => {
   });
 
   test("refuses API calls without the token", async ({ request }) => {
-    expect((await request.get("/api/review")).status()).toBe(401);
-    const ok = await request.get("/api/review", {
+    expect((await request.get("/api/data")).status()).toBe(401);
+    const ok = await request.get("/api/data", {
       headers: { Authorization: `Bearer ${E2E_TOKEN}` },
     });
     expect(ok.status()).toBe(200);
@@ -87,7 +87,7 @@ test.describe("served by vr", () => {
       headers: auth,
     });
     const question = await next.json();
-    expect(question.prompt).toContain("Is this new in this change?");
+    expect(question.text).toContain("Is this new in this change?");
     await expect(drawer).toContainText("Test agent is listening.");
     await request.post(`/api/agent/answers/${question.id}`, {
       headers: auth,
@@ -108,15 +108,15 @@ test.describe("served by vr", () => {
     await expect(finish).toBeDisabled();
 
     // Review every part of every step through the API, with one open point.
-    const review = await (await request.get("/api/review", { headers: auth })).json();
+    const review = await (await request.get("/api/data", { headers: auth })).json();
     for (const step of review.steps as { id: string }[]) {
       for (const box of ["what", "why", "risks", "tests"]) {
         const open = step.id === "add-database-config" && box === "tests";
-        await request.put(`/api/session/steps/${step.id}/${box}`, {
+        await request.post("/api/actions/set-box", {
           headers: auth,
           data: open
-            ? { checked: false, comment: "Test a non-numeric pool size." }
-            : { checked: true, comment: "" },
+            ? { stepId: step.id, box, checked: false, comment: "Test a non-numeric pool size." }
+            : { stepId: step.id, box, checked: true, comment: "" },
         });
       }
     }
@@ -132,7 +132,7 @@ test.describe("served by vr", () => {
     const next = await request.get("/api/agent/next?timeout=5&fresh=1", { headers: auth });
     const event = await next.json();
     expect(event.kind).toBe("review");
-    expect(event.summary).toContain(
+    expect(event.text).toContain(
       '- Step 2 · Add database config · Test coverage: "Test a non-numeric pool size."',
     );
   });

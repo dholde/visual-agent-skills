@@ -37,7 +37,7 @@ export type Handler = (context: RequestContext) => unknown;
 
 export interface Route {
   method: "GET" | "POST" | "PUT" | "DELETE";
-  /** A path like `/api/session/steps/:stepId/:box`. */
+  /** A path like `/api/actions/:name`. */
   path: string;
   handler: Handler;
   /** Accept the token as `?token=` too, for EventSource, which can't send headers. */
@@ -46,6 +46,8 @@ export interface Route {
 
 export interface ServerOptions {
   token: string;
+  /** What the user calls the server in error messages. Default: "server". */
+  name?: string;
   routes: readonly Route[];
   /** Folder of the built UI; without it, only `/api` is served. */
   uiDir?: string;
@@ -136,6 +138,7 @@ function bearer(req: IncomingMessage): string | undefined {
 /** Creates the server. Call `listen` to start it on a random local port. */
 export function createServer(options: ServerOptions): Server {
   const routes = options.routes.map(compile);
+  const name = options.name ?? "server";
   const uiDir = options.uiDir ? resolve(options.uiDir) : undefined;
 
   const server = createHttpServer(async (req, res) => {
@@ -147,7 +150,7 @@ export function createServer(options: ServerOptions): Server {
       // Another website can make the browser send requests to this port, but
       // not with this Host header (DNS rebinding) or with our Origin.
       if (!hosts.includes(req.headers.host ?? "")) {
-        throw new HttpError(403, "Requests must be made to the local review server.");
+        throw new HttpError(403, `Requests must be made to the local ${name}.`);
       }
       const method = req.method ?? "GET";
       const origin = req.headers.origin;
@@ -173,7 +176,7 @@ export function createServer(options: ServerOptions): Server {
       if (error instanceof HttpError) {
         sendJson(res, error.status, { error: error.message });
       } else {
-        sendJson(res, 500, { error: "Internal error in the review server." });
+        sendJson(res, 500, { error: `Internal error in the ${name}.` });
         console.error(error);
       }
     }

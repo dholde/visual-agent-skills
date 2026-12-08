@@ -49,7 +49,7 @@ export default defineConfig({
         "rm -rf dist/e2e",
         "mkdir -p dist/e2e/review",
         "cp e2e/fixtures/sample-review.json dist/e2e/review/review.json",
-        `node dist/vr.mjs serve --foreground --root dist/e2e --review dist/e2e/review/review.json --port ${serverPort} --token ${E2E_TOKEN}`,
+        `node dist/vr.mjs serve --foreground --root dist/e2e --data dist/e2e/review/review.json --port ${serverPort} --token ${E2E_TOKEN}`,
       ].join(" && "),
       url: `http://127.0.0.1:${serverPort}`,
       reuseExistingServer: false,

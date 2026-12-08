@@ -1,11 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fingerprintOf } from "../server/change";
-import { draftFile, reviewFile } from "../server/paths";
-import { git, tempRepo } from "../server/testing";
-import { parseArgs } from "./args";
+import { parseArgs } from "../runtime/args";
+import { git, tempRepo } from "../runtime/testing";
 import { buildCommand } from "./build";
+import { fingerprintOf } from "./change";
+import { draftFile, reviewFile } from "./layout";
 
 /** `vr build` against a small repo: main has config.ts, the branch changes it and adds db.ts. */
 

@@ -6,7 +6,7 @@ import { build } from "esbuild";
 const outfile = process.argv[2] ?? "dist/vr.mjs";
 
 await build({
-  entryPoints: ["src/cli/bin.ts"],
+  entryPoints: ["src/review/bin.ts"],
   outfile,
   bundle: true,
   platform: "node",

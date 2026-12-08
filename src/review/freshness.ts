@@ -1,6 +1,6 @@
+import { runGit } from "../runtime/git";
 import type { Review } from "../shared/review";
 import { readChange } from "./change";
-import { runGit } from "./git";
 
 /**
  * Is the review still about the code? It is current while the diff from its

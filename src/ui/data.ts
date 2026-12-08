@@ -8,7 +8,7 @@ import { api, token } from "./api";
  * (docs/decisions.md #35).
  */
 export async function loadReview(): Promise<Review> {
-  if (token) return ReviewSchema.parse(await api("GET", "/api/review"));
+  if (token) return ReviewSchema.parse(await api("GET", "/api/data"));
   if (import.meta.env.DEV) {
     const { sampleReview } = await import("./fixtures/sample");
     return sampleReview();

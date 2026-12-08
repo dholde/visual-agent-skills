@@ -3,10 +3,11 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { build } from "esbuild";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { reviewFile, serverFile } from "../server/paths";
-import { readServerInfo } from "../server/state";
-import { git, rawRequest, tempDir, tempRepo } from "../server/testing";
+import { serverFile } from "../runtime/paths";
+import { readServerInfo } from "../runtime/state";
+import { git, rawRequest, tempDir, tempRepo } from "../runtime/testing";
 import { sampleReview } from "../ui/fixtures/sample";
+import { LAYOUT, reviewFile } from "./layout";
 
 /** Runs the bundled `vr` command like an agent would, in a temp repo. */
 
@@ -16,7 +17,7 @@ const repos: string[] = [];
 beforeAll(async () => {
   vr = join(tempDir("vr-bundle-"), "vr.mjs");
   await build({
-    entryPoints: ["src/cli/bin.ts"],
+    entryPoints: ["src/review/bin.ts"],
     outfile: vr,
     bundle: true,
     platform: "node",
@@ -54,7 +55,7 @@ describe("vr serve and vr stop", () => {
     const first = await run(root, "serve", "--no-open");
     expect(first.code).toBe(0);
     expect(first.stdout).toMatch(/Review server running: http:\/\/127\.0\.0\.1:\d+\/#token=\S+/);
-    const info = await readServerInfo(root);
+    const info = await readServerInfo(LAYOUT, root);
     expect(info).toBeDefined();
     const health = await rawRequest(info?.port ?? 0, {
       path: "/api/health",
@@ -64,11 +65,11 @@ describe("vr serve and vr stop", () => {
 
     const second = await run(root, "serve", "--no-open");
     expect(second.stdout).toContain("Replaced the review server that was running.");
-    expect((await readServerInfo(root))?.pid).not.toBe(info?.pid);
+    expect((await readServerInfo(LAYOUT, root))?.pid).not.toBe(info?.pid);
 
     const stopped = await run(root, "stop");
     expect(stopped.stdout).toContain("Stopped the review server.");
-    expect(existsSync(serverFile(root))).toBe(false);
+    expect(existsSync(serverFile(LAYOUT, root))).toBe(false);
     expect((await run(root, "stop")).stdout).toContain("No review server is running.");
   }, 20_000);
 
@@ -93,14 +94,14 @@ describe("vr serve and vr stop", () => {
   it("waits for a question, answers it and waits again", async () => {
     const root = repoWithReview();
     await run(root, "serve", "--no-open");
-    const info = await readServerInfo(root);
+    const info = await readServerInfo(LAYOUT, root);
     const headers = { authorization: `Bearer ${info?.token}` };
 
     const waiting = run(root, "wait", "--timeout", "10", "--agent", "Test agent");
     await new Promise((done) => setTimeout(done, 300));
     await rawRequest(info?.port ?? 0, {
       method: "POST",
-      path: "/api/questions",
+      path: "/api/actions/ask",
       headers,
       body: JSON.stringify({ stepId: "add-repositories", box: "why", text: "Why two classes?" }),
     });
@@ -116,7 +117,7 @@ describe("vr serve and vr stop", () => {
     expect(answered.stdout).toContain("Sent the answer to q-1.");
     expect(answered.stdout.trim().endsWith("idle")).toBe(true);
 
-    const session = await rawRequest(info?.port ?? 0, { path: "/api/session", headers });
+    const session = await rawRequest(info?.port ?? 0, { path: "/api/state", headers });
     expect(JSON.parse(session.body).chat[0].answer).toBe("One per table keeps the queries small.");
   }, 20_000);
 

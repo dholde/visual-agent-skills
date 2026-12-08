@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, token } from "./api";
 
-/** Whether the review still matches the code (src/server/freshness.ts). */
+/** Whether the review still matches the code (src/review/freshness.ts). */
 export type Freshness = "current" | "outdated" | "unknown";
 
 const CHECK_EVERY_MS = 60_000;

@@ -1,14 +1,16 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { type RunningServer, startServer } from "../runtime/server";
+import { rawRequest, tempRepo } from "../runtime/testing";
 import { sampleReview } from "../ui/fixtures/sample";
-import { reviewFile, serverFile } from "./paths";
-import { type ReviewServer, startReviewServer } from "./review-server";
-import { readServerInfo } from "./state";
-import { git, rawRequest, tempRepo } from "./testing";
+import { reviewFile } from "./layout";
+import { visualReview } from "./skill";
 
-let running: ReviewServer | undefined;
+/** The review skill on the generic server: the review's actions and agent texts. */
+
+let running: RunningServer | undefined;
 
 afterEach(async () => {
   await running?.close();
@@ -23,76 +25,35 @@ function repoWithReview(content: string = JSON.stringify(sampleReview())) {
   return { root, review };
 }
 
-describe("the review server", () => {
-  it("records itself in server.json and serves the review", async () => {
-    const { root, review } = repoWithReview();
-    running = await startReviewServer({ root, branch: "feature/x", review });
+function startReviewServer({ root, review }: { root: string; review: string }) {
+  return startServer(visualReview, {
+    context: { root, branch: "feature/x", dir: dirname(review) },
+    data: review,
+  });
+}
 
-    expect(git(root, "status", "--porcelain", "--untracked-files=all")).not.toContain(
-      "server.json",
-    );
-    const info = await readServerInfo(root);
-    expect(info).toMatchObject({ port: running.port, pid: process.pid, branch: "feature/x" });
-    expect(running.url).toBe(`http://127.0.0.1:${running.port}/#token=${running.token}`);
+describe("the review server", () => {
+  it("serves the review", async () => {
+    const { root, review } = repoWithReview();
+    running = await startReviewServer({ root, review });
 
     const res = await rawRequest(running.port, {
-      path: "/api/review",
+      path: "/api/data",
       headers: { authorization: `Bearer ${running.token}` },
     });
     expect(res.status).toBe(200);
     expect(JSON.parse(res.body).title).toBe(sampleReview().title);
   });
 
-  it("refuses to start with a broken review, and explains one that breaks later", async () => {
-    const broken = repoWithReview('{"schemaVersion": 1}');
-    await expect(
-      startReviewServer({ root: broken.root, branch: "feature/x", review: broken.review }),
-    ).rejects.toThrow(/does not have the expected shape/);
-
-    const { root, review } = repoWithReview();
-    running = await startReviewServer({ root, branch: "feature/x", review });
-    writeFileSync(review, '{"schemaVersion": 1}');
-
-    const res = await rawRequest(running.port, {
-      path: "/api/review",
-      headers: { authorization: `Bearer ${running.token}` },
-    });
-    expect(res.status).toBe(500);
-    expect(JSON.parse(res.body).error).toMatch(/does not have the expected shape/);
-  });
-
-  it("stops when asked and removes server.json", async () => {
-    const { root, review } = repoWithReview();
-    running = await startReviewServer({ root, branch: "feature/x", review });
-
-    const res = await rawRequest(running.port, {
-      method: "POST",
-      path: "/api/shutdown",
-      headers: { authorization: `Bearer ${running.token}` },
-    });
-    await running.closed;
-
-    expect(res.status).toBe(204);
-    expect(existsSync(serverFile(root))).toBe(false);
-  });
-
-  it("stops by itself after the idle time", async () => {
-    const { root, review } = repoWithReview();
-    running = await startReviewServer({ root, branch: "feature/x", review, idleMs: 150 });
-
-    await expect(running.closed).resolves.toBeUndefined();
-    expect(existsSync(serverFile(root))).toBe(false);
-  });
-
   it("saves the reviewer's work in session.json next to the review", async () => {
     const { root, review } = repoWithReview();
-    running = await startReviewServer({ root, branch: "feature/x", review });
+    running = await startReviewServer({ root, review });
     const headers = {
       authorization: `Bearer ${running.token}`,
       "content-type": "application/json",
     };
 
-    const empty = await rawRequest(running.port, { path: "/api/session", headers });
+    const empty = await rawRequest(running.port, { path: "/api/state", headers });
     expect(JSON.parse(empty.body)).toEqual({
       schemaVersion: 1,
       reviewFingerprint: sampleReview().change.fingerprint,
@@ -101,14 +62,19 @@ describe("the review server", () => {
     });
 
     const saved = await rawRequest(running.port, {
-      method: "PUT",
-      path: "/api/session/steps/add-database-config/tests",
+      method: "POST",
+      path: "/api/actions/set-box",
       headers,
-      body: JSON.stringify({ checked: false, comment: "Test the NaN case." }),
+      body: JSON.stringify({
+        stepId: "add-database-config",
+        box: "tests",
+        checked: false,
+        comment: "Test the NaN case.",
+      }),
     });
     await rawRequest(running.port, {
-      method: "PUT",
-      path: "/api/session/position",
+      method: "POST",
+      path: "/api/actions/set-position",
       headers,
       body: JSON.stringify({ stepId: "add-database-config" }),
     });
@@ -123,20 +89,25 @@ describe("the review server", () => {
 
   it("refuses an unknown part or a malformed body", async () => {
     const { root, review } = repoWithReview();
-    running = await startReviewServer({ root, branch: "feature/x", review });
+    running = await startReviewServer({ root, review });
     const headers = { authorization: `Bearer ${running.token}` };
 
     const unknownBox = await rawRequest(running.port, {
-      method: "PUT",
-      path: "/api/session/steps/add-database-config/colour",
+      method: "POST",
+      path: "/api/actions/set-box",
       headers,
-      body: JSON.stringify({ checked: true, comment: "" }),
+      body: JSON.stringify({
+        stepId: "add-database-config",
+        box: "colour",
+        checked: true,
+        comment: "",
+      }),
     });
     const badBody = await rawRequest(running.port, {
-      method: "PUT",
-      path: "/api/session/steps/add-database-config/what",
+      method: "POST",
+      path: "/api/actions/set-box",
       headers,
-      body: JSON.stringify({ checked: "yes" }),
+      body: JSON.stringify({ stepId: "add-database-config", box: "what", checked: "yes" }),
     });
 
     expect(unknownBox.status).toBe(400);
@@ -146,7 +117,7 @@ describe("the review server", () => {
 
   it("passes a question to the agent and its answer back to the page", async () => {
     const { root, review } = repoWithReview();
-    running = await startReviewServer({ root, branch: "feature/x", review });
+    running = await startReviewServer({ root, review });
     const port = running.port;
     const headers = { authorization: `Bearer ${running.token}` };
     const events = openEvents(port, running.token);
@@ -157,7 +128,7 @@ describe("the review server", () => {
     });
     const asked = await rawRequest(port, {
       method: "POST",
-      path: "/api/questions",
+      path: "/api/actions/ask",
       headers,
       body: JSON.stringify({
         stepId: "serve-requests-from-database",
@@ -169,7 +140,7 @@ describe("the review server", () => {
 
     const question = JSON.parse((await waiting).body);
     expect(question).toMatchObject({ kind: "question", id: "q-1" });
-    expect(question.prompt).toContain("Question:\nHow do I fix it?");
+    expect(question.text).toContain("Question:\nHow do I fix it?");
 
     const answered = await rawRequest(port, {
       method: "POST",
@@ -215,7 +186,7 @@ describe("the review server", () => {
         ],
       }),
     );
-    running = await startReviewServer({ root, branch: "feature/x", review });
+    running = await startReviewServer({ root, review });
 
     const next = await rawRequest(running.port, {
       path: "/api/agent/next?timeout=1&fresh=1",
@@ -227,7 +198,7 @@ describe("the review server", () => {
 
   it("reports whether the review is current, and the agent", async () => {
     const { root, review } = repoWithReview();
-    running = await startReviewServer({ root, branch: "feature/x", review });
+    running = await startReviewServer({ root, review });
 
     const res = await rawRequest(running.port, {
       path: "/api/status",
@@ -243,18 +214,25 @@ describe("the review server", () => {
 
   it("sends the finished review to the agent and reopens it on a later change", async () => {
     const { root, review } = repoWithReview();
-    running = await startReviewServer({ root, branch: "feature/x", review });
+    running = await startReviewServer({ root, review });
     const headers = { authorization: `Bearer ${running.token}` };
-    const put = (path: string, body: unknown) =>
-      rawRequest(running?.port ?? 0, { method: "PUT", path, headers, body: JSON.stringify(body) });
+    const setBox = (body: unknown) =>
+      rawRequest(running?.port ?? 0, {
+        method: "POST",
+        path: "/api/actions/set-box",
+        headers,
+        body: JSON.stringify(body),
+      });
 
-    await put("/api/session/steps/add-database-config/tests", {
+    await setBox({
+      stepId: "add-database-config",
+      box: "tests",
       checked: false,
       comment: "Test the NaN case.",
     });
     const finished = await rawRequest(running.port, {
       method: "POST",
-      path: "/api/finish",
+      path: "/api/actions/finish",
       headers,
     });
     expect(JSON.parse(finished.body).finishedAt).toEqual(expect.any(String));
@@ -263,11 +241,13 @@ describe("the review server", () => {
       (await rawRequest(running.port, { path: "/api/agent/next?timeout=1&fresh=1", headers })).body,
     );
     expect(next.kind).toBe("review");
-    expect(next.summary).toContain(
+    expect(next.text).toContain(
       '- Step 2 · Add database config · Test coverage: "Test the NaN case."',
     );
 
-    const reopened = await put("/api/session/steps/add-database-config/tests", {
+    const reopened = await setBox({
+      stepId: "add-database-config",
+      box: "tests",
       checked: true,
       comment: "Test the NaN case.",
     });

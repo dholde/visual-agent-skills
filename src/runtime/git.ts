@@ -36,7 +36,7 @@ export async function repoRoot(cwd: string): Promise<string> {
 export async function currentBranch(cwd: string): Promise<string> {
   const branch = (await runGit(["branch", "--show-current"], cwd)).trim();
   if (!branch) {
-    throw new GitError("No branch is checked out (detached HEAD). Check out the branch to review.");
+    throw new GitError("No branch is checked out (detached HEAD). Check out a branch first.");
   }
   return branch;
 }

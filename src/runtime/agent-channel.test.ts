@@ -6,31 +6,35 @@ describe("AgentChannel", () => {
     const channel = new AgentChannel();
     const waiting = channel.next(5000);
 
-    channel.push({ kind: "question", id: "q-1" });
+    channel.push({ kind: "question", id: "q-1", needsAnswer: true });
 
-    await expect(waiting).resolves.toEqual({ kind: "question", id: "q-1" });
+    await expect(waiting).resolves.toEqual({ kind: "question", id: "q-1", needsAnswer: true });
   });
 
   it("keeps questions until an agent asks, oldest first, each once", async () => {
     const channel = new AgentChannel();
-    channel.push({ kind: "question", id: "q-1" });
-    channel.push({ kind: "question", id: "q-2" });
-    channel.push({ kind: "question", id: "q-1" });
+    channel.push({ kind: "question", id: "q-1", needsAnswer: true });
+    channel.push({ kind: "question", id: "q-2", needsAnswer: true });
+    channel.push({ kind: "question", id: "q-1", needsAnswer: true });
 
-    expect(await channel.next(10)).toEqual({ kind: "question", id: "q-1" });
-    expect(await channel.next(10)).toEqual({ kind: "question", id: "q-2" });
+    expect(await channel.next(10)).toEqual({ kind: "question", id: "q-1", needsAnswer: true });
+    expect(await channel.next(10)).toEqual({ kind: "question", id: "q-2", needsAnswer: true });
     expect(await channel.next(10)).toEqual({ kind: "idle" });
   });
 
-  it("hands out an unanswered question again to a fresh vr wait", async () => {
+  it("hands out an unanswered question again to a fresh wait", async () => {
     const channel = new AgentChannel();
-    channel.push({ kind: "question", id: "q-1" });
+    channel.push({ kind: "question", id: "q-1", needsAnswer: true });
     await channel.next(10);
 
     expect(await channel.next(10)).toEqual({ kind: "idle" });
-    expect(await channel.next(10, { fresh: true })).toEqual({ kind: "question", id: "q-1" });
+    expect(await channel.next(10, { fresh: true })).toEqual({
+      kind: "question",
+      id: "q-1",
+      needsAnswer: true,
+    });
 
-    channel.settle({ kind: "question", id: "q-1" });
+    channel.settle("q-1");
     expect(await channel.next(10, { fresh: true })).toEqual({ kind: "idle" });
   });
 
@@ -40,8 +44,16 @@ describe("AgentChannel", () => {
     const newer = channel.next(5000);
 
     await expect(older).resolves.toEqual({ kind: "replaced" });
-    channel.push({ kind: "question", id: "q-1" });
-    await expect(newer).resolves.toEqual({ kind: "question", id: "q-1" });
+    channel.push({ kind: "question", id: "q-1", needsAnswer: true });
+    await expect(newer).resolves.toEqual({ kind: "question", id: "q-1", needsAnswer: true });
+  });
+
+  it("hands out an event without an answer only once", async () => {
+    const channel = new AgentChannel();
+    channel.push({ kind: "review" });
+
+    expect(await channel.next(10)).toEqual({ kind: "review" });
+    expect(await channel.next(10, { fresh: true })).toEqual({ kind: "idle" });
   });
 
   it("reports whether and who is listening", async () => {
@@ -54,10 +66,10 @@ describe("AgentChannel", () => {
     await waiting;
     expect(channel.status.listening).toBe(false);
 
-    channel.push({ kind: "question", id: "q-1" });
+    channel.push({ kind: "question", id: "q-1", needsAnswer: true });
     await channel.next(10);
     expect(channel.status.listening).toBe(true);
-    channel.settle({ kind: "question", id: "q-1" });
+    channel.settle("q-1");
     expect(channel.status.listening).toBe(false);
     expect(statuses.length).toBeGreaterThan(0);
   });

@@ -52,7 +52,7 @@ beforeEach(async () => {
 
 afterEach(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
-describe("the review server", () => {
+describe("the local server", () => {
   it("listens on 127.0.0.1 only", () => {
     expect((server.address() as AddressInfo).address).toBe("127.0.0.1");
   });

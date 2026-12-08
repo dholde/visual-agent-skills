@@ -1,15 +1,16 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readJsonFile } from "../server/files";
-import { reviewFreshness } from "../server/freshness";
-import { reviewFile } from "../server/paths";
-import { git, tempRepo } from "../server/testing";
+import { parseArgs } from "../runtime/args";
+import { readJsonFile } from "../runtime/files";
+import { statusCommand } from "../runtime/status";
+import { git, tempRepo } from "../runtime/testing";
 import { ReviewSchema } from "../shared/review";
 import { sampleReview } from "../ui/fixtures/sample";
-import { parseArgs } from "./args";
 import { buildCommand } from "./build";
-import { statusCommand } from "./status";
+import { reviewFreshness } from "./freshness";
+import { reviewFile } from "./layout";
+import { visualReview } from "./skill";
 
 /** A repo whose branch has a built review, to check freshness and vr status. */
 
@@ -96,7 +97,7 @@ describe("review freshness", () => {
 
 describe("vr status", () => {
   it("summarizes the review, the progress and the server", async () => {
-    await statusCommand(parseArgs(["status"]), repo);
+    await statusCommand(visualReview, parseArgs(["status"]), repo);
 
     const text = output.join("\n");
     expect(text).toContain("Review: .visual-review/feature/b/review.json");
@@ -111,7 +112,7 @@ describe("vr status", () => {
   it("says when the branch has no review yet", async () => {
     git(repo, "checkout", "--quiet", "-b", "feature/other");
 
-    await statusCommand(parseArgs(["status"]), repo);
+    await statusCommand(visualReview, parseArgs(["status"]), repo);
 
     expect(output[0]).toContain('There is no review for the branch "feature/other" yet');
   });

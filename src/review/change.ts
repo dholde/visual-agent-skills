@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { runGit } from "./git";
+import { runGit } from "../runtime/git";
 
 /**
  * The change a review is about: everything the branch adds on top of its

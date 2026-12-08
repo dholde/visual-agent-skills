@@ -2,39 +2,49 @@ import { readFile, rm } from "node:fs/promises";
 import { request } from "node:http";
 import { z } from "zod";
 import { FileError, readJsonFile, writeFileAtomic, writeJsonAtomic } from "./files";
-import { LOCAL_ONLY_IGNORE, localIgnoreFile, serverFile } from "./paths";
+import { localIgnoreFile, localIgnoreText, serverFile } from "./paths";
+import type { SkillLayout } from "./skill";
 
 /**
- * `.visual-review/server.json`: how the `vr` commands find the running
- * server of a worktree (docs/decisions.md #31). Local only, never committed.
+ * `<dataDir>/server.json`: how the commands find the running server of a
+ * worktree (docs/decisions.md #31). Local only, never committed.
  */
 export const ServerInfoSchema = z.object({
   port: z.number().int().positive(),
   token: z.string().min(1),
   pid: z.number().int().positive(),
   branch: z.string(),
-  review: z.string(),
+  /** The data file it serves. */
+  data: z.string().optional(),
   startedAt: z.string(),
 });
 
 export type ServerInfo = z.infer<typeof ServerInfoSchema>;
 
-export async function writeServerInfo(root: string, info: ServerInfo): Promise<void> {
-  await ensureLocalIgnore(root);
-  await writeJsonAtomic(serverFile(root), info);
+export async function writeServerInfo(
+  skill: SkillLayout,
+  root: string,
+  info: ServerInfo,
+): Promise<void> {
+  await ensureLocalIgnore(skill, root);
+  await writeJsonAtomic(serverFile(skill, root), info);
 }
 
-/** Writes `.visual-review/.gitignore` unless it already has our rules. */
-export async function ensureLocalIgnore(root: string): Promise<void> {
-  const path = localIgnoreFile(root);
+/** Writes `<dataDir>/.gitignore` unless it already has our rules. */
+export async function ensureLocalIgnore(skill: SkillLayout, root: string): Promise<void> {
+  const path = localIgnoreFile(skill, root);
+  const wanted = localIgnoreText(skill);
   const current = await readFile(path, "utf8").catch(() => "");
-  if (current !== LOCAL_ONLY_IGNORE) await writeFileAtomic(path, LOCAL_ONLY_IGNORE);
+  if (current !== wanted) await writeFileAtomic(path, wanted);
 }
 
 /** The recorded server, or undefined; a broken file counts as none. */
-export async function readServerInfo(root: string): Promise<ServerInfo | undefined> {
+export async function readServerInfo(
+  skill: SkillLayout,
+  root: string,
+): Promise<ServerInfo | undefined> {
   try {
-    return await readJsonFile(serverFile(root), ServerInfoSchema);
+    return await readJsonFile(serverFile(skill, root), ServerInfoSchema);
   } catch (error) {
     if (error instanceof FileError) return undefined;
     throw error;
@@ -42,9 +52,13 @@ export async function readServerInfo(root: string): Promise<ServerInfo | undefin
 }
 
 /** Removes server.json, but only if it still describes the server with this pid. */
-export async function removeServerInfo(root: string, pid: number): Promise<void> {
-  const info = await readServerInfo(root);
-  if (info?.pid === pid) await rm(serverFile(root), { force: true });
+export async function removeServerInfo(
+  skill: SkillLayout,
+  root: string,
+  pid: number,
+): Promise<void> {
+  const info = await readServerInfo(skill, root);
+  if (info?.pid === pid) await rm(serverFile(skill, root), { force: true });
 }
 
 /** Calls the recorded server's API. Resolves with the status, or 0 if it doesn't answer. */
