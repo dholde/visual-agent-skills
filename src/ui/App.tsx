@@ -179,7 +179,8 @@ function ReviewApp({ review, session }: ReviewAppProps) {
           id={`panel-${tab}`}
           role="tabpanel"
           aria-labelledby={`tab-${tab}`}
-          className="mt-8 animate-fade"
+          // The tour starts right under the tabs; it needs the room for code.
+          className={`animate-fade ${tab === "tour" ? "mt-3" : "mt-8"}`}
         >
           {tab === "overview" && (
             <OverviewPage

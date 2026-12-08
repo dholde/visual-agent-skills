@@ -29,7 +29,7 @@ export function ChangeOverview({ review, tones, onOpenStep }: ChangeOverviewProp
         <h1 className="mt-3 text-heading text-ink-display">{review.title}</h1>
       </div>
 
-      <div className="mt-10">
+      <div className="mt-10 space-y-8">
         <Row id="summary-title" title="Summary" delay={60}>
           <p className="text-lead text-ink-heading">{review.summary}</p>
         </Row>
@@ -100,18 +100,17 @@ interface RowProps {
   children: ReactNode;
 }
 
-/** One labeled part of the overview: the name on the left, the content on the right. */
+/** One labeled part of the overview: its name on a separator line, the content below. */
 function Row({ id, title, delay, children }: RowProps) {
   return (
-    <section
-      aria-labelledby={id}
-      className="grid animate-rise gap-x-10 gap-y-3 border-t border-hairline py-7 md:grid-cols-[9rem_minmax(0,1fr)]"
-      style={{ animationDelay: `${delay}ms` }}
-    >
-      <h2 id={id} className="pt-1.5 font-mono text-eyebrow text-ink-muted uppercase">
-        {title}
-      </h2>
-      <div className="min-w-0">{children}</div>
+    <section aria-labelledby={id} className="animate-rise" style={{ animationDelay: `${delay}ms` }}>
+      <div className="flex items-center gap-4">
+        <h2 id={id} className="shrink-0 font-mono text-eyebrow text-ink-muted uppercase">
+          {title}
+        </h2>
+        <span aria-hidden="true" className="h-px flex-1 bg-hairline" />
+      </div>
+      <div className="mt-4 min-w-0">{children}</div>
     </section>
   );
 }

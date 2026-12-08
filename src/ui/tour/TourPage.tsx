@@ -33,8 +33,9 @@ interface TourPageProps {
   onAsk?: (stepId: string, box: BoxId) => void;
 }
 
+// Denser on laptop screens (13–14"), the full size from 1536px on.
 const BUTTON =
-  "inline-flex h-[38px] items-center gap-2 rounded-md px-4 text-button font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex h-8 2xl:h-[38px] items-center gap-2 rounded-md px-3 2xl:px-4 text-small 2xl:text-button font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 /** The semantic tour: one step at a time, its explanation next to its code. */
 export function TourPage({
@@ -96,8 +97,10 @@ export function TourPage({
 
   return (
     <div>
-      <p className="font-mono text-eyebrow text-ink-muted uppercase">Semantic tour</p>
-      <div className="mt-4">
+      <p className="font-mono text-[11px] tracking-[1.3px] text-ink-muted uppercase">
+        Semantic tour
+      </p>
+      <div className="mt-1">
         <StepRail
           steps={steps}
           currentIndex={index}
@@ -109,7 +112,7 @@ export function TourPage({
 
       <div
         key={step.id}
-        className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+        className="mt-4 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
       >
         <StepDetails
           step={step}

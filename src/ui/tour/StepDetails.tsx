@@ -98,7 +98,7 @@ export function StepDetails({
       ref={panel}
       aria-labelledby="step-title"
       data-state={status.state}
-      className={`animate-rise rounded-xxl border px-6 pt-6 transition-colors duration-500 ease-out motion-reduce:transition-none sm:px-8 sm:pt-8 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:max-h-[calc(100vh-var(--panel-top,calc(var(--header-height)+1.5rem))-1.5rem)] lg:overflow-y-auto ${
+      className={`animate-rise rounded-xxl border px-4 pt-4 transition-colors duration-500 ease-out motion-reduce:transition-none sm:px-5 sm:pt-5 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:max-h-[calc(100vh-var(--panel-top,calc(var(--header-height)+1.5rem))-1.5rem)] lg:overflow-y-auto ${
         PANEL[status.state]
       }`}
     >
@@ -234,7 +234,7 @@ export function StepDetails({
 
       {/* Sticks to the bottom of the panel (or of the screen, when the panel is taller). */}
       <div
-        className={`sticky bottom-0 -mx-6 mt-6 rounded-b-xxl border-t px-6 py-4 backdrop-blur-md transition-colors duration-500 ease-out motion-reduce:transition-none sm:-mx-8 sm:px-8 ${
+        className={`sticky bottom-0 -mx-4 mt-4 rounded-b-xxl border-t px-4 py-2.5 2xl:mt-6 2xl:py-4 backdrop-blur-md transition-colors duration-500 ease-out motion-reduce:transition-none sm:-mx-5 sm:px-5 ${
           FOOTER[status.state]
         }`}
       >

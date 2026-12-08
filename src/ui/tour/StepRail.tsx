@@ -46,8 +46,8 @@ export function StepRail({ steps, currentIndex, statuses, tones, onSelect }: Ste
   }, [currentIndex]);
 
   return (
-    <nav aria-label="Tour steps" className="-mx-2 overflow-x-auto px-2 pt-1 pb-3">
-      <ol className="flex gap-2">
+    <nav aria-label="Tour steps" className="-mx-2 overflow-x-auto px-2 pt-1 pb-2">
+      <ol className="flex gap-1">
         {steps.map((step, index) => {
           const isCurrent = index === currentIndex;
           const isLast = index === steps.length - 1;
@@ -56,28 +56,28 @@ export function StepRail({ steps, currentIndex, statuses, tones, onSelect }: Ste
           const surface = isCurrent ? CURRENT[status.state] : "hover:bg-surface-soft";
 
           return (
-            <li key={step.id} className="relative min-w-48 flex-1">
+            <li key={step.id} className="relative min-w-36 flex-1">
               <button
                 ref={isCurrent ? current : undefined}
                 type="button"
                 aria-current={isCurrent ? "step" : undefined}
                 onClick={() => onSelect(step.id)}
-                className={`group flex h-full w-full flex-col items-start rounded-lg p-3 text-left transition-[background-color,box-shadow] duration-500 ease-out focus-visible:outline-2 focus-visible:outline-primary motion-reduce:transition-none ${surface}`}
+                className={`group flex h-full w-full flex-col items-start rounded-md px-1.5 pt-1 pb-1.5 text-left transition-[background-color,box-shadow] duration-500 ease-out focus-visible:outline-2 focus-visible:outline-primary motion-reduce:transition-none ${surface}`}
               >
                 <span
-                  className={`size-3 rounded-full transition-transform duration-150 group-hover:scale-125 ${stepDot(step.labels, tones)} ${
+                  className={`size-2.5 rounded-full transition-transform duration-150 group-hover:scale-125 ${stepDot(step.labels, tones)} ${
                     isCurrent
-                      ? `ring-2 ring-primary ring-offset-2 ${RING_OFFSET[status.state]}`
+                      ? `ring-2 ring-primary ring-offset-[1.5px] ${RING_OFFSET[status.state]}`
                       : ""
                   } ${index > currentIndex ? "opacity-50" : ""}`}
                 />
-                <span className="mt-3 flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-caption text-ink-faint">
+                <span className="mt-1.5 flex flex-wrap items-center gap-1">
+                  <span className="font-mono text-[11px] leading-none text-ink-faint">
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   {status.state === "reviewed" && (
                     <>
-                      <Checkmark animate={animate} />
+                      <Checkmark animate={animate} small />
                       <span className="sr-only">Reviewed</span>
                     </>
                   )}
@@ -85,17 +85,17 @@ export function StepRail({ steps, currentIndex, statuses, tones, onSelect }: Ste
                     <OpenPointsMark count={status.openPoints} animate={animate} />
                   )}
                   {step.labels.map((labelId) => (
-                    <LabelChip key={labelId} labelId={labelId} tones={tones} />
+                    <LabelChip key={labelId} labelId={labelId} tones={tones} size="sm" />
                   ))}
                   {step.risks.length > 0 && (
-                    <span title="Risks" className="font-mono text-caption text-accent-ember">
+                    <span title="Risks" className="font-mono text-[11px] text-accent-ember">
                       <span aria-hidden="true">⚠</span>
                       <span className="sr-only">Risks</span>
                     </span>
                   )}
                 </span>
                 <span
-                  className={`mt-2 text-small ${isCurrent ? "font-medium text-ink-heading" : "text-ink-muted"}`}
+                  className={`mt-1 text-[11px] leading-snug ${isCurrent ? "font-medium text-ink-heading" : "text-ink-muted"}`}
                 >
                   {step.title}
                 </span>
@@ -103,7 +103,7 @@ export function StepRail({ steps, currentIndex, statuses, tones, onSelect }: Ste
               {!isLast && (
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-[17px] right-[-14px] left-8 h-px bg-hairline-card"
+                  className="pointer-events-none absolute top-[9px] right-[-6px] left-6 h-px bg-hairline-card"
                 />
               )}
             </li>
@@ -119,7 +119,7 @@ function OpenPointsMark({ count, animate }: { count: number; animate: boolean })
   return (
     <span
       title={openPointsText(count)}
-      className={`grid size-[18px] place-items-center rounded-full bg-accent-ember font-mono text-[11px] leading-none font-medium text-on-primary ${
+      className={`grid size-[14px] place-items-center rounded-full bg-accent-ember font-mono text-[9px] leading-none font-medium text-on-primary ${
         animate ? "animate-check-pop" : ""
       }`}
     >

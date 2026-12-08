@@ -100,11 +100,15 @@ function RiskItem({ severity, source, text, children }: RiskItemProps) {
     <li
       className={`rounded-lg border-l-2 px-4 py-3 ${
         severity === "consider"
-          ? "border-hairline-card bg-surface-soft"
+          ? "border-y border-r border-hairline border-l-hairline-card bg-surface"
           : "border-accent-ember bg-badge-blush"
       }`}
     >
-      <p className="flex flex-wrap items-center gap-2 font-mono text-eyebrow text-accent-ember uppercase">
+      <p
+        className={`flex flex-wrap items-center gap-2 font-mono text-eyebrow uppercase ${
+          severity === "consider" ? "text-ink-muted" : "text-accent-ember"
+        }`}
+      >
         <SeverityChip severity={severity} />
         {source}
       </p>
