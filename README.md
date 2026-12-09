@@ -1,5 +1,7 @@
 # Visual Agent Skills
 
+Agent skills with a browser UI.
+
 Humans are now the bottleneck in software development. Agents write code in
 minutes, and people need hours to read, check and approve it. Visual Agent
 Skills is built to save that human time. It's a way to build agent skills that
