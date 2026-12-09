@@ -1,10 +1,12 @@
 # Decisions
 
+This repo, Visual Agent Skills, holds agent skills with a browser UI; the first is Visual Code Review.
+
 Visual Code Review is a vendor-neutral **agent skill** with a browser UI on top. An agent reviews a change and structures it by meaning: a summary, labels for the components or features each change affects, a step-by-step **semantic tour** where each step pairs an explanation with only the code that belongs to it, and an optional diagram. The user reads the review in the browser, chats with the agent about it, and leaves notes.
 
 Wireframes: `wireframe/overview.png` and `wireframe/semantic-tour.png` (tabs: Overview · Semantic-Tour · Diff).
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-09_
 
 ## Product and architecture
 
@@ -96,9 +98,10 @@ The reference is `src/shared/review.ts`: `DraftSchema` for what the agent writes
 
 | # | Decision | Why |
 |---|---|---|
-| 15 | **Install with `npx skills add <owner>/visual-code-review`.** | The common cross-vendor way to share skills; the installer knows each vendor's skills folder. |
+| 15 | **Install with `npx skills add <owner>/visual-agent-skills`,** plus `--skill visual-review` to install only the review. | The common cross-vendor way to share skills; the installer knows each vendor's skills folder. |
 | 16 | **The skill folder `skills/visual-review/` is committed with its build:** `SKILL.md`, `review-checklist.md` and `review-format.md` (written by hand), `vr.mjs` and `ui/` (built by `npm run build:skill`). `npm run check:skill` fails when the built files don't match the sources (for CI). The folder sits in `skills/`, where the `skills` installer looks. | The installer takes the folder straight from GitHub; users never build anything. |
-| 17 | An npm package with its own installer (`npx visual-code-review install`) is possible **later**, e.g. for real version numbers. | Same built folder, so nothing else changes. |
+| 17 | An npm package with its own installer (`npx visual-agent-skills install`) is possible **later**, e.g. for real version numbers. | Same built folder, so nothing else changes. |
+| 43 | **One repo for all visual skills** (`visual-agent-skills`, renamed from `visual-code-review` on 2026-12-09): each skill is a folder in `skills/` and in `src/<skill>/`. The runtime and SDK stay here until a skill outside this repo needs them; then they move to their own package. | One commit per contract change while the contract still changes; the purity test (#39) keeps a later split mechanical. |
 
 ## Open, decide later
 

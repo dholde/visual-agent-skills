@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Visual Code Review: a UI that guides a reviewer through a code change step by step.
+Visual Agent Skills: agent skills with a browser UI on one shared runtime (`src/runtime/`, `src/sdk/`). The first skill is Visual Code Review (`src/review/`, `skills/visual-review/`): a UI that guides a reviewer through a code change step by step.
 
 ## Design system
 
