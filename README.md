@@ -1,7 +1,21 @@
 # Visual Agent Skills
 
-Agent skills with a browser UI. The agent does the work; you see it, steer it
-and answer it in a local web page.
+Humans are now the bottleneck in software development. Agents write code in
+minutes, and people need hours to read, check and approve it. Visual Agent
+Skills is built to save that human time. It's a way to build agent skills that
+show their results visually, so the information that matters is quick to take
+in and act on.
+
+This repo provides:
+
+- **A generic skill runtime and a browser SDK** to build such skills on. The
+  runtime is a small local server and command-line tool that runs on Node, Bun
+  or Deno. The SDK lets a skill's web page load its data, save what the user
+  does, and talk back to the agent.
+- **Visual skills.** Currently there is one, `visual-review`: a semantic code
+  review that walks you through a change step by step instead of file by file.
+  You approve each part, comment on it and ask the agent questions right where
+  the code is shown.
 
 ## Skills
 
