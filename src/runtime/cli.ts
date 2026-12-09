@@ -1,5 +1,6 @@
 import { answerCommand, waitCommand } from "./agent";
 import { parseArgs, UsageError } from "./args";
+import { checkPlatform } from "./platform";
 import { serveCommand, stopCommand } from "./serve";
 import type { AnySkill } from "./skill";
 import { statusCommand } from "./status";
@@ -7,23 +8,13 @@ import { statusCommand } from "./status";
 /**
  * The command line of a skill (docs/decisions.md #5): the runtime's commands
  * `serve`, `stop`, `status`, `wait`, `answer` and `help`, plus the skill's own.
- * Bundled into one file per skill with the built UI next to it in ui/.
+ * Bundled into one file per skill with the built UI next to it in ui/; runs on
+ * Node, Bun or Deno (platform.ts).
  */
-
-const MIN_NODE = 22;
-
-function checkNode(skill: AnySkill): void {
-  const major = Number(process.versions.node.split(".")[0]);
-  if (major < MIN_NODE) {
-    throw new UsageError(
-      `${skill.command} needs Node ${MIN_NODE} or newer; this is Node ${process.versions.node}. Install a newer Node and run it again.`,
-    );
-  }
-}
 
 export async function runSkill(skill: AnySkill, argv: readonly string[]): Promise<number> {
   try {
-    checkNode(skill);
+    checkPlatform(skill.command);
     const args = parseArgs(argv);
     const command = args.command;
     if (args.flags.help === true || command === undefined || command === "help") {

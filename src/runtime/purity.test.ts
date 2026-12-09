@@ -25,4 +25,17 @@ describe("the generic runtime and SDK", () => {
 
     expect(offending).toEqual([]);
   });
+
+  it("import Node's globals that Deno 2.0 lacks (docs/decisions.md #42)", () => {
+    const offending = files("src/runtime")
+      .filter((file) => /(?<!test)\.ts$/.test(file) && !file.endsWith("testing.ts"))
+      .filter((file) => {
+        const code = readFileSync(file, "utf8");
+        const buffer = /\bBuffer\./.test(code) && !code.includes('from "node:buffer"');
+        const timers = /\bsetInterval\(/.test(code) && !code.includes('from "node:timers"');
+        return buffer || timers;
+      });
+
+    expect(offending).toEqual([]);
+  });
 });

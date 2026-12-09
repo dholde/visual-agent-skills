@@ -28,7 +28,7 @@ Visual Code Review: a UI that guides a reviewer through a code change step by st
 
 ## Commands
 
-Node 22+ and npm.
+Node 22+ and npm. The built `vr` also runs on Bun 1.2+ and Deno 2.0+ (docs/decisions.md #42).
 
 - `npm install`: install dependencies
 - `npm run dev`: start the UI with sample data
@@ -39,6 +39,7 @@ Node 22+ and npm.
 - `npm run build`: production build of the UI (`dist/ui/`) and the `vr` command (`dist/vr.mjs`)
 - `npm run build:server`: bundle only the `vr` command
 - `npm run build:skill`: build the skill's `vr.mjs` and `ui/` into `skills/visual-review/`; `npm run check:skill` fails if the committed build is out of date
+- `npm run smoke:runtimes`: run the built skill's `vr.mjs` (`build`, `serve`, `wait`, `answer`, `stop`, …) on every installed runtime: Node, Bun and Deno (`deno run -A`); missing runtimes are skipped. Run it after `npm run build:skill` when you change `src/runtime/`.
 - `npm run vr -- <command>`: run the built `vr` command (`build`, `serve`, `status`, `stop`, `wait`, `answer`, `help`); run it inside the repository whose branch you review
 
 Before committing, run `npm run lint && npm run typecheck && npm test`, and `npm run test:e2e` after UI changes. After changing anything in `src/`, run `npm run build:skill` and commit the rebuilt `skills/visual-review/` with it.

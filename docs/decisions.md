@@ -75,6 +75,7 @@ The reference is `src/shared/review.ts`: `DraftSchema` for what the agent writes
 | 39 | **A generic runtime, the review as one skill of it.** `src/runtime/` has everything a visual skill needs and knows nothing about reviews: the local server and its security (#32), the saved state with ordered atomic writes, the event stream, the line to the agent (`wait`/`answer`, #36) and the commands `serve`, `stop`, `status`, `wait`, `answer`, `help`. A skill is one `defineSkill({...})` (`src/runtime/skill.ts`): its data file (`review.json`) and state file (`session.json`) with Zod schemas, the actions its page can take, the texts for the agent, its lines for `status`, and its own commands (`build`). The review skill is `src/review/skill.ts`. A test fails if `src/runtime/` imports from a skill. | Later skills reuse the server instead of writing it again, and the agent and the user see no difference. |
 | 40 | **Actions instead of skill endpoints.** The page reads `GET /api/data`, `GET /api/state`, `GET /api/status`, listens to the events `state` and `agent`, and changes the state only with `POST /api/actions/<name>` (for the review: `set-box`, `set-position`, `ask`, `finish`). The server checks each payload with the action's schema, applies the action, saves, tells the pages, then hands the agent the event the action returned. Events that need an answer (questions) are handed out again until answered; the others (the finished review) once. | One small, fixed API for every skill; all skill logic stays in plain functions that are easy to test. |
 | 41 | **A browser SDK for that API.** `src/sdk/client.ts` (no framework): the token from the address (#32), `loadData`, `loadState`, `action`, `status` and `subscribe` to the events. `src/sdk/saver.ts` saves what the user does with actions, keyed so typing sends only its newest text, retried on failure and sent at once when the page closes. `src/sdk/react.ts` wraps both in hooks (`useRuntimeEvents`, `useActionSaver`, `useStatus`). The review's UI uses it with its own schemas. | A skill's page needs no code of its own for talking to the server. |
+| 42 | **Runs on Node, Bun or Deno.** The bundle uses only Node's built-in modules (imported explicitly, e.g. `Buffer` from `node:buffer` and timers from `node:timers`), which all three provide. `src/runtime/platform.ts` checks the minimum versions (Node 22, Bun 1.2, Deno 2.0) and, under Deno, that it runs with `deno run -A`. The detached server is started with `process.execPath`, so it runs on the same runtime; Deno passes its permissions on. `npm run smoke:runtimes` runs `build`, `status`, `serve`, the page's API, `wait`, `answer`, `finish` and `stop` on each installed runtime. | Users need any one of the three common runtimes; no compiled binaries to build, sign and ship per OS. |
 
 ## Tech stack
 
@@ -82,14 +83,14 @@ The reference is `src/shared/review.ts`: `DraftSchema` for what the agent writes
 |---|---|
 | UI | React, Vite, TypeScript, Tailwind CSS 4, with `DESIGN.md` tokens as Tailwind theme variables |
 | Syntax highlighting | Shiki (JavaScript regex engine, languages loaded on demand) |
-| Server | Node 22+ (Node 20 is end of life), Node's built-in `http`, server-sent events for push; no framework |
+| Server | Node 22+ (Node 20 is end of life), Bun 1.2+ or Deno 2.0+ (#42), Node's built-in `http`, server-sent events for push; no framework |
 | Server bundle | esbuild, producing one `.mjs` file with no runtime dependencies |
 | Shared schema | Zod (`review.json`, `session.json`, API payloads), used by the server, the UI and `vr build` validation |
 | Repo layout | One `package.json`: `src/runtime/` (generic server and commands), `src/review/` (the review skill), `src/ui/`, `src/shared/`, `scripts/`, plus the skill folder `skills/visual-review/` |
 | Package manager | npm |
 | Lint and format | Biome |
 | Tests | Vitest (unit), Playwright (browser tests in `e2e/` with the installed Google Chrome; later also server, reload, chat) |
-| Runtime required on user machines | Node 22+ only. The skill stops with a clear message if Node is missing or too old. |
+| Runtime required on user machines | One of Node 22+, Bun 1.2+ or Deno 2.0+ (#42). The skill stops with a clear message if the runtime is too old. |
 
 ## Distribution
 

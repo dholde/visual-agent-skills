@@ -1,4 +1,6 @@
 import type { ServerResponse } from "node:http";
+// From node:timers, not the globals: under Deno the globals return numbers without unref().
+import { setInterval } from "node:timers";
 
 /**
  * Server-sent events to the open pages: the session after every change and

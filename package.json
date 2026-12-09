@@ -12,6 +12,7 @@
     "build:server": "node scripts/build-server.mjs",
     "build:skill": "npm run typecheck && node scripts/build-skill.mjs",
     "check:skill": "node scripts/check-skill.mjs",
+    "smoke:runtimes": "node scripts/smoke-runtimes.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",

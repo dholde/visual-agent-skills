@@ -48,9 +48,11 @@ below:
 - `vr.mjs`: the command, run as `node "$skill/vr.mjs" <command>`
 - `ui/`: the browser UI that `vr` serves
 
-`vr` needs Node 22 or newer. Check with `node --version`; if Node is missing or
-older, stop and tell the user to install a current Node. Do not fall back to
-writing a review by hand.
+`vr` needs Node 22 or newer. Check with `node --version`. If Node is missing
+or older, use Bun 1.2+ (`bun --version`) or Deno 2.0+ (`deno --version`)
+instead: in every command below, write `bun` or `deno run -A` in place of
+`node`. If none of them is installed, stop and tell the user to install a
+current Node. Do not fall back to writing a review by hand.
 
 Run every `vr` command inside the checkout whose branch you review.
 
