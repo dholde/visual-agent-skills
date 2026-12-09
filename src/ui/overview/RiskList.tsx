@@ -69,7 +69,7 @@ export function RiskList({ review, onOpenStep }: RiskListProps) {
               <button
                 type="button"
                 onClick={() => entry.stepId && onOpenStep(entry.stepId)}
-                className="group mt-3 inline-flex items-center gap-1.5 rounded-sm text-small font-medium text-accent-ember hover:text-ink-plan-core focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="group mt-3 inline-flex items-center gap-1.5 rounded-sm text-small font-medium text-accent-ember hover:text-ink-warm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 Open the step
                 <span
@@ -112,7 +112,7 @@ function RiskItem({ severity, source, text, children }: RiskItemProps) {
         <SeverityChip severity={severity} />
         {source}
       </p>
-      <p className="mt-2 text-small text-ink-plan-core">{text}</p>
+      <p className="mt-2 text-small text-ink-warm">{text}</p>
       {children}
     </li>
   );

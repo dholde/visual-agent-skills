@@ -39,3 +39,9 @@ comments and chat stay on your machine.
 ## Develop
 
 See `AGENTS.md` for the commands and `docs/decisions.md` for the design.
+
+## License
+
+MIT, see `LICENSE`. `skills/visual-review/review-checklist.md` adapts parts
+of [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills)
+(MIT), credited at its end.

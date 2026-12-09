@@ -4,27 +4,9 @@ Visual Agent Skills: agent skills with a browser UI on one shared runtime (`src/
 
 ## Design system
 
-- `DESIGN.md` (repo root) is the **single source of truth** for visual design. Read it before any UI work.
-- **Use only this one design.** Do not add, mix in or switch to other design systems. That means no other files from awesome-design-md or getdesign.md, no `npx getdesign add`, and no getdesign MCP.
-- `DESIGN.md` analyzes a **marketing site**. Reuse its tokens (colors, typography, radius, spacing, elevation) and component styling, adapted to app screens such as the diff view, step navigation and comments. Don't copy marketing layouts like heroes, bento tiles or testimonials.
-- **Fonts:** the original typeface is proprietary. Use **Inter** with the same negative tracking, and **JetBrains Mono** for mono kickers and code (see "Note on Font Substitutes" in `DESIGN.md`).
-- **Don't use the analyzed brand's name or logo,** and don't imitate it closely enough to be confused with it.
-
-### Provenance
-
-| | |
-|---|---|
-| Source | [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md), `design-md/<brand>/DESIGN.md` |
-| Pinned commit | `dd50aa80080529ed23ef8e5a908e3fbd298ce625` (2026-12-02) |
-| License | getdesign.md License: https://getdesign.md/license |
-
-- `DESIGN.md` is copied unchanged. Keep its `analyzedBy`, `source` and `license` front-matter lines.
-- **License constraint:** the file may live in this repo only while the repo is **private**. Remove it before making the repo public.
-- **To update deliberately,** replace `<SHA>` with a newer commit and record that commit above:
-  ```sh
-  gh api -H "Accept: application/vnd.github.raw" \
-    "repos/voltagent/awesome-design-md/contents/design-md/<brand>/DESIGN.md?ref=<SHA>" > DESIGN.md
-  ```
+- `docs/design.md` is the **reference for visual design**: the palette, type scale, radii, motion and component patterns, as defined in `src/ui/styles.css`. Read it before any UI work, and update it when you add or change a token.
+- **Use only this one design.** Use only the theme tokens (Tailwind's default colors are removed), and don't add other design systems or styled component libraries.
+- **Fonts:** **Inter** for text, with the negative tracking of the type scale, and **JetBrains Mono** for code and small mono labels.
 
 ## Commands
 
@@ -47,6 +29,7 @@ Before committing, run `npm run lint && npm run typecheck && npm test`, and `npm
 ## Project docs
 
 - `docs/decisions.md`: architecture and stack decisions. Read it before structural changes.
+- `docs/design.md`: the visual design (tokens and component patterns).
 - `wireframe/`: wireframes of the UI screens.
 - `skills/visual-review/`: the skill users install. `SKILL.md` (the agent's instructions), `review-checklist.md` (what to look for) and `review-format.md` (how to write the draft) are written by hand; `vr.mjs` and `ui/` are built.
 

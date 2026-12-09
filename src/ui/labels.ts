@@ -2,7 +2,7 @@ import type { Label } from "../shared/review";
 
 /**
  * Label colors. The agent only names labels; the UI assigns each one a tone
- * from this fixed palette (warm tints from DESIGN.md), in order of appearance.
+ * from this fixed palette (warm and slate tints, see docs/design.md), in order of appearance.
  * Class names are written out in full so Tailwind can find them.
  */
 export interface LabelTone {
@@ -11,10 +11,10 @@ export interface LabelTone {
 }
 
 const TONES: readonly LabelTone[] = [
-  { chip: "bg-badge-blush text-ink-plan-core ring-accent-peach", dot: "bg-accent-coral" },
-  { chip: "bg-plan-pro text-ink-plan-pro ring-hairline-cool", dot: "bg-ink-plan-pro" },
+  { chip: "bg-badge-blush text-ink-warm ring-accent-peach", dot: "bg-accent-coral" },
+  { chip: "bg-tint-slate text-ink-slate ring-hairline-cool", dot: "bg-ink-slate" },
   { chip: "bg-surface-stone text-ink-heading ring-hairline-card", dot: "bg-graphite" },
-  { chip: "bg-accent-peach text-ink-plan-core ring-accent-apricot", dot: "bg-accent-ember" },
+  { chip: "bg-accent-peach text-ink-warm ring-accent-apricot", dot: "bg-accent-ember" },
   { chip: "bg-surface-mist text-ink-soft ring-hairline-filter", dot: "bg-ink-faint" },
 ];
 

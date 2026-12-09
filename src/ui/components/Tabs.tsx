@@ -11,7 +11,7 @@ interface TabsProps<Id extends string> {
   onChange: (id: Id) => void;
 }
 
-/** Segmented tab control (DESIGN.md billing toggle / segment chips). */
+/** Segmented tab control: tabs on a tinted track, the selected one raised on white. */
 export function Tabs<Id extends string>({ items, active, onChange }: TabsProps<Id>) {
   const buttons = useRef(new Map<Id, HTMLButtonElement>());
 

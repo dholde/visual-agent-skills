@@ -20,7 +20,7 @@ interface ReviewSectionProps {
   children: ReactNode;
 }
 
-/** Small option buttons in the style of DESIGN.md's prompt chips. */
+/** Small option buttons: compact chips on a light grey fill with a hairline border. */
 const OPTION =
   "inline-flex h-[27px] items-center gap-1.5 rounded-sm border px-2 text-small font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const OPTION_IDLE =

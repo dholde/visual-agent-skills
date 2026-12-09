@@ -5,7 +5,7 @@ const STATUS: Record<FileStatus, { label: string; className: string }> = {
   added: { label: "Added", className: "bg-diff-add text-diff-add-ink ring-diff-add-gutter" },
   modified: { label: "Modified", className: "bg-surface-chip text-ink-soft ring-hairline-chip" },
   deleted: { label: "Deleted", className: "bg-diff-del text-diff-del-ink ring-diff-del-gutter" },
-  renamed: { label: "Renamed", className: "bg-plan-pro text-ink-plan-pro ring-hairline-cool" },
+  renamed: { label: "Renamed", className: "bg-tint-slate text-ink-slate ring-hairline-cool" },
   binary: { label: "Binary", className: "bg-surface-mist text-ink-soft ring-hairline-filter" },
 };
 

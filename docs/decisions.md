@@ -38,7 +38,7 @@ _Last updated: 2026-12-09_
 |---|---|---|
 | 18 | **Steps point at code, they never copy it.** Each step has anchors: a file, an optional line range in the new file, and a one-line note. The UI cuts those lines out of the diff; an anchor without a range means all changes of the file. | The agent can't introduce copy mistakes, and the review stays small. Anchors are checked against the diff, so a wrong one is reported instead of showing the wrong code. |
 | 19 | **The diff comes from `git diff` text,** read by our own small parser in `src/shared/` (used by the UI now, by the server and `vr build` later). | The format is simple and stable; one parser for every part. |
-| 20 | **One-column diff view of our own:** old and new line numbers, `+`/`−` markers, soft green and red rows. The diff colors are app tokens in `styles.css`, not part of `DESIGN.md`. **Syntax colors via Shiki**, loaded on demand, with a light and a dark theme. | Fits next to the step explanation and on narrow screens. Ready-made diff viewers show whole files and bring their own look. With Shiki's theme pair, a later dark theme is a CSS change. |
+| 20 | **One-column diff view of our own:** old and new line numbers, `+`/`−` markers, soft green and red rows. The diff colors are their own tokens in `styles.css` (see `docs/design.md`). **Syntax colors via Shiki**, loaded on demand, with a light and a dark theme. | Fits next to the step explanation and on narrow screens. Ready-made diff viewers show whole files and bring their own look. With Shiki's theme pair, a later dark theme is a CSS change. |
 | 21 | **Steps can carry risks** (`risks` on the step): a text the agent wants the reviewer to look at closely (a security or correctness risk), with a severity (`critical`: must be fixed before merging, `required`: should be fixed, `consider`: optional suggestion; the same for the change-wide risks), optionally pointing at one of the step's anchors. Critical risks are shown first and solid everywhere, and the finished review tells the agent whether the reviewer acknowledged them. The UI shows them as "Risks" in the tour, on the code block, in the step lists and on the overview (#25). | Findings sit next to the code they are about, and the overview shows where they are before the tour starts. |
 
 ## Review format
@@ -83,7 +83,7 @@ The reference is `src/shared/review.ts`: `DraftSchema` for what the agent writes
 
 | Area | Choice |
 |---|---|
-| UI | React, Vite, TypeScript, Tailwind CSS 4, with `DESIGN.md` tokens as Tailwind theme variables |
+| UI | React, Vite, TypeScript, Tailwind CSS 4, with the tokens from `docs/design.md` as Tailwind theme variables |
 | Syntax highlighting | Shiki (JavaScript regex engine, languages loaded on demand) |
 | Server | Node 22+ (Node 20 is end of life), Bun 1.2+ or Deno 2.0+ (#42), Node's built-in `http`, server-sent events for push; no framework |
 | Server bundle | esbuild, producing one `.mjs` file with no runtime dependencies |

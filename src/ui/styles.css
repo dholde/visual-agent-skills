@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Design tokens from DESIGN.md (the single source of truth for visual design).
+ * Design tokens (described in docs/design.md, the reference for visual design).
  * Tailwind's default colors are removed, so only these tokens can be used.
  */
 @theme {
@@ -27,8 +27,8 @@
   --color-surface-mist: #ededed;
   --color-surface-toggle: #eae5df;
   --color-surface-segment: #edece8;
-  --color-plan-core: #f9f1ee;
-  --color-plan-pro: #f2f5f8;
+  --color-tint-warm: #f9f1ee;
+  --color-tint-slate: #f2f5f8;
   --color-surface-dark: #181818;
   --color-graphite: #313337;
 
@@ -36,7 +36,7 @@
   --color-hairline: #e0ded9;
   --color-hairline-chip: #dbdad3;
   --color-hairline-filter: #d8d5cf;
-  --color-hairline-plan: #e8e7e3;
+  --color-hairline-soft: #e8e7e3;
   --color-hairline-card: #cbc7c3;
   --color-hairline-cool: #d8e0e4;
 
@@ -49,13 +49,13 @@
   --color-ink-faint: #949494;
   --color-ink-option: #55585e;
   --color-ink-chip: #212225;
-  --color-ink-plan-core: #50241b;
-  --color-ink-plan-pro: #21364c;
+  --color-ink-warm: #50241b;
+  --color-ink-slate: #21364c;
 
   /*
-   * App additions, not in DESIGN.md: diff colors. DESIGN.md has no green or
-   * red, so these are soft tints that sit on the warm canvas. Rows use the
-   * light tint, line numbers the stronger one, markers and counts the ink.
+   * Diff colors. The palette has no other green or red, so these are soft
+   * tints that sit on the warm canvas. Rows use the light tint, line numbers
+   * the stronger one, markers and counts the ink.
    */
   --color-diff-add: #ecf7ee;
   --color-diff-add-gutter: #d7efdc;
@@ -64,7 +64,7 @@
   --color-diff-del-gutter: #f8d9d5;
   --color-diff-del-ink: #b3261e;
 
-  /* Fonts: substitutes named in DESIGN.md ("Note on Font Substitutes") */
+  /* Fonts: Inter for text, JetBrains Mono for code and mono labels */
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 

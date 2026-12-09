@@ -1,6 +1,6 @@
 /**
  * Marks a step or code block with a risk the agent found. Warm colors
- * from DESIGN.md; a critical risk is shown solid so it stands out.
+ * from the palette (docs/design.md); a critical risk is shown solid so it stands out.
  */
 export function RiskBadge({ count, critical = false }: { count?: number; critical?: boolean }) {
   const noun = count && count > 1 ? `Risks · ${count}` : "Risk";

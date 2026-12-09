@@ -173,12 +173,12 @@ export function StepDetails({
               {bySeverity(step.risks).map((risk) => (
                 <li key={risk.text} className="py-3">
                   <SeverityChip severity={risk.severity} />
-                  <p className="mt-1.5 text-body text-ink-plan-core">{risk.text}</p>
+                  <p className="mt-1.5 text-body text-ink-warm">{risk.text}</p>
                   {risk.anchor !== undefined && (
                     <button
                       type="button"
                       onClick={() => risk.anchor !== undefined && onOpenAnchor(risk.anchor)}
-                      className="group mt-2 inline-flex items-center gap-1.5 rounded-sm text-small font-medium text-accent-ember hover:text-ink-plan-core focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="group mt-2 inline-flex items-center gap-1.5 rounded-sm text-small font-medium text-accent-ember hover:text-ink-warm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                       Show the code
                       <span

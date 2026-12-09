@@ -167,7 +167,7 @@ function ReviewApp({ review, session }: ReviewAppProps) {
           <div className="border-t border-accent-peach/60 bg-badge-blush">
             <p
               role="status"
-              className={`mx-auto px-6 py-2 text-small text-ink-plan-core sm:px-10 ${width}`}
+              className={`mx-auto px-6 py-2 text-small text-ink-warm sm:px-10 ${width}`}
             >
               <span aria-hidden="true">⚠ </span>
               The branch has changed since this review was written. Ask the agent to update the

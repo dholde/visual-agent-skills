@@ -86,10 +86,7 @@ function AnchorBlock({
       )}
       <p className="border-b border-hairline px-4 py-3 text-small text-ink-soft">{anchor.note}</p>
       {problem ? (
-        <p
-          role="note"
-          className="m-4 rounded-md bg-badge-blush px-3 py-2 text-small text-ink-plan-core"
-        >
+        <p role="note" className="m-4 rounded-md bg-badge-blush px-3 py-2 text-small text-ink-warm">
           This code can't be shown: {problem}.
         </p>
       ) : file?.status === "binary" ? (
