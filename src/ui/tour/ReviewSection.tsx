@@ -22,7 +22,7 @@ interface ReviewSectionProps {
 
 /** Small option buttons: compact chips on a light grey fill with a hairline border. */
 const OPTION =
-  "inline-flex h-[27px] items-center gap-1.5 rounded-sm border px-2 text-small font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex h-6 items-center gap-1 rounded-sm border px-2 text-caption font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const OPTION_IDLE =
   "border-hairline-chip bg-surface-chip text-ink-chip hover:border-hairline-card hover:bg-surface-soft";
 
@@ -81,7 +81,7 @@ export function ReviewSection({
   };
 
   return (
-    <section aria-labelledby={headingId} className="py-4">
+    <section aria-labelledby={headingId} className="py-2.5">
       <div className="flex min-h-5 flex-wrap items-center gap-2">
         <h2
           id={headingId}
@@ -148,9 +148,12 @@ export function ReviewSection({
         }`}
       >
         <div className="min-h-0 overflow-clip [overflow-clip-margin:6px]">
-          <div className="mt-2">{children}</div>
+          <div className="mt-1">{children}</div>
 
-          <fieldset aria-label="Review options" className="mt-3 flex flex-wrap items-center gap-2">
+          <fieldset
+            aria-label="Review options"
+            className="mt-2 flex flex-wrap items-center gap-1.5"
+          >
             <button
               type="button"
               aria-pressed={value.checked}

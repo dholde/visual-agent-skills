@@ -35,7 +35,7 @@ interface TourPageProps {
 
 // Denser on laptop screens (13–14"), the full size from 1536px on.
 const BUTTON =
-  "inline-flex h-8 2xl:h-[38px] items-center gap-2 rounded-md px-3 2xl:px-4 text-small 2xl:text-button font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-small font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 /** The semantic tour: one step at a time, its explanation next to its code. */
 export function TourPage({
