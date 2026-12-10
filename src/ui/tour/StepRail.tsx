@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Step } from "../../shared/review";
 import { openPointsText, type StepState, type StepStatus } from "../../shared/session";
 import { Checkmark } from "../components/Checkmark";
@@ -34,6 +34,7 @@ const RING_OFFSET: Record<StepState, string> = {
  */
 export function StepRail({ steps, currentIndex, statuses, tones, onSelect }: StepRailProps) {
   const current = useRef<HTMLButtonElement>(null);
+  const edges = useScrollEdges<HTMLElement>();
   // The state of each step when the rail appeared. A marker for that state is
   // shown without animating it again; a state reached later animates.
   const initial = useRef(new Map([...statuses].map(([id, status]) => [id, status.state])));
@@ -50,7 +51,12 @@ export function StepRail({ steps, currentIndex, statuses, tones, onSelect }: Ste
   }, [currentIndex]);
 
   return (
-    <nav aria-label="Tour steps" className="-mx-2 overflow-x-auto px-2 pt-0.5 pb-1">
+    <nav
+      ref={edges.ref}
+      aria-label="Tour steps"
+      className="-mx-2 overflow-x-auto px-2 pt-0.5 pb-1"
+      style={{ maskImage: fadeMask(edges.left, edges.right) }}
+    >
       <ol className="flex gap-1">
         {steps.map((step, index) => {
           const isCurrent = index === currentIndex;
@@ -133,4 +139,38 @@ function OpenPointsMark({ count, animate }: { count: number; animate: boolean })
       <span className="sr-only">{openPointsText(count)}</span>
     </span>
   );
+}
+
+const FADE = "48px";
+
+/** A mask that fades out the edges where more steps are hidden. */
+function fadeMask(left: boolean, right: boolean): string | undefined {
+  if (!left && !right) return undefined;
+  const start = left ? `transparent 0, black ${FADE}` : "black 0";
+  const end = right ? `black calc(100% - ${FADE}), transparent 100%` : "black 100%";
+  return `linear-gradient(to right, ${start}, ${end})`;
+}
+
+/** Whether an element can scroll further left or right; follows scrolling and resizing. */
+function useScrollEdges<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const left = el.scrollLeft > 1;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setEdges((old) => (old.left === left && old.right === right ? old : { left, right }));
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, []);
+  return { ref, ...edges };
 }
