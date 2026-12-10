@@ -98,11 +98,11 @@ export function StepDetails({
       ref={panel}
       aria-labelledby="step-title"
       data-state={status.state}
-      className={`animate-rise rounded-xxl border px-4 pt-4 transition-colors duration-500 ease-out motion-reduce:transition-none sm:px-5 sm:pt-5 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:max-h-[calc(100vh-var(--panel-top,calc(var(--header-height)+1.5rem))-1.5rem)] lg:overflow-y-auto ${
+      className={`animate-rise rounded-xl border px-4 pt-3 transition-colors duration-500 ease-out motion-reduce:transition-none lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:max-h-[calc(100vh-var(--panel-top,calc(var(--header-height)+1.5rem))-1.5rem)] lg:overflow-y-auto ${
         PANEL[status.state]
       }`}
     >
-      <p className="flex items-center gap-3 font-mono text-eyebrow text-ink-muted uppercase">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-eyebrow text-ink-muted uppercase">
         Step {pad(index + 1)} / {pad(total)}
         {status.state === "reviewed" && (
           <span className="animate-fade text-diff-add-ink">
@@ -114,41 +114,42 @@ export function StepDetails({
             {openPointsText(status.openPoints)}
           </span>
         )}
+        {step.labels.length > 0 && (
+          <span className="flex flex-wrap gap-1 normal-case tracking-normal">
+            {step.labels.map((labelId) => (
+              <LabelChip key={labelId} labelId={labelId} tones={tones} size="sm" />
+            ))}
+          </span>
+        )}
       </p>
-      <h1 id="step-title" className="mt-3 text-heading-sm text-ink-heading">
+      <h1 id="step-title" className="mt-1 text-heading-sm text-ink-heading">
         {step.title}
       </h1>
-      {step.labels.length > 0 && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {step.labels.map((labelId) => (
-            <LabelChip key={labelId} labelId={labelId} tones={tones} />
-          ))}
-        </div>
-      )}
 
-      <div className="mt-6 divide-y divide-hairline border-y border-hairline">
+      <div className="mt-2 divide-y divide-hairline border-y border-hairline">
         <ReviewSection box="what" title="What" approveLabel="Looks good" {...boxProps("what")}>
           <p className="text-body text-ink-soft">{step.summary}</p>
           {(step.before || step.after) && (
-            <dl className="mt-3 space-y-2">
+            <dl className="mt-1.5 space-y-1">
               {step.before && (
-                <div className="relative pl-6">
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1.5 left-0 size-[11px] rounded-full border-2 border-diff-del-ink bg-surface"
-                  />
-                  <dt className="font-mono text-eyebrow text-diff-del-ink uppercase">Before</dt>
-                  <dd className="mt-1 text-small text-ink-muted">{step.before}</dd>
+                <div className="flex gap-2">
+                  <dt className="flex w-16 shrink-0 items-center gap-1.5 self-start pt-[3px] font-mono text-eyebrow text-diff-del-ink uppercase">
+                    <span
+                      aria-hidden="true"
+                      className="size-2 rounded-full border-[1.5px] border-diff-del-ink"
+                    />
+                    Before
+                  </dt>
+                  <dd className="text-small text-ink-muted">{step.before}</dd>
                 </div>
               )}
               {step.after && (
-                <div className="relative pl-6">
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1.5 left-0 size-[11px] rounded-full bg-diff-add-ink"
-                  />
-                  <dt className="font-mono text-eyebrow text-diff-add-ink uppercase">After</dt>
-                  <dd className="mt-1 text-small text-ink">{step.after}</dd>
+                <div className="flex gap-2">
+                  <dt className="flex w-16 shrink-0 items-center gap-1.5 self-start pt-[3px] font-mono text-eyebrow text-diff-add-ink uppercase">
+                    <span aria-hidden="true" className="size-2 rounded-full bg-diff-add-ink" />
+                    After
+                  </dt>
+                  <dd className="text-small text-ink">{step.after}</dd>
                 </div>
               )}
             </dl>
@@ -167,13 +168,13 @@ export function StepDetails({
           {...boxProps("risks")}
         >
           {step.risks.length === 0 ? (
-            <p className="text-body text-ink-muted">No risks noted.</p>
+            <p className="text-small text-ink-muted">No risks noted.</p>
           ) : (
-            <ul className="divide-y divide-accent-peach/40 rounded-lg border-l-2 border-accent-ember bg-badge-blush px-4">
+            <ul className="divide-y divide-accent-peach/40 rounded-lg border-l-2 border-accent-ember bg-badge-blush px-3">
               {bySeverity(step.risks).map((risk) => (
-                <li key={risk.text} className="py-3">
+                <li key={risk.text} className="py-2">
                   <SeverityChip severity={risk.severity} />
-                  <p className="mt-1.5 text-body text-ink-warm">{risk.text}</p>
+                  <p className="mt-1 text-small text-ink-warm">{risk.text}</p>
                   {risk.anchor !== undefined && (
                     <button
                       type="button"
@@ -206,8 +207,8 @@ export function StepDetails({
         </ReviewSection>
       </div>
 
-      <h2 className="mt-6 font-mono text-eyebrow text-ink-muted uppercase">Affected files</h2>
-      <ul className="mt-3 space-y-1">
+      <h2 className="mt-3 font-mono text-eyebrow text-ink-muted uppercase">Affected files</h2>
+      <ul className="mt-1.5 space-y-1">
         {step.anchors.map((anchor, anchorIndex) => {
           const { dir, name } = splitPath(anchor.file);
           return (
@@ -217,7 +218,7 @@ export function StepDetails({
               <button
                 type="button"
                 onClick={() => onOpenAnchor(anchorIndex)}
-                className="group flex w-full items-baseline gap-3 rounded-md bg-surface-soft px-3 py-2 text-left transition-colors duration-150 hover:bg-surface-chip focus-visible:outline-2 focus-visible:outline-primary"
+                className="group flex w-full items-baseline gap-3 rounded-md bg-surface-soft px-3 py-1.5 text-left transition-colors duration-150 hover:bg-surface-chip focus-visible:outline-2 focus-visible:outline-primary"
               >
                 <span className="min-w-0 flex-1 truncate font-mono text-small" title={anchor.file}>
                   <span className="text-ink-faint">{dir}</span>
@@ -234,7 +235,7 @@ export function StepDetails({
 
       {/* Sticks to the bottom of the panel (or of the screen, when the panel is taller). */}
       <div
-        className={`sticky bottom-0 -mx-4 mt-4 rounded-b-xxl border-t px-4 py-2.5 2xl:mt-6 2xl:py-4 backdrop-blur-md transition-colors duration-500 ease-out motion-reduce:transition-none sm:-mx-5 sm:px-5 ${
+        className={`sticky bottom-0 -mx-4 mt-3 rounded-b-xl border-t px-4 py-2 backdrop-blur-md transition-colors duration-500 ease-out motion-reduce:transition-none ${
           FOOTER[status.state]
         }`}
       >

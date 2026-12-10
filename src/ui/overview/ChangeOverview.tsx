@@ -10,7 +10,10 @@ interface ChangeOverviewProps {
   onOpenStep: (stepId: string) => void;
 }
 
-/** The top of the overview: title, then Summary, Motivation, What changed, Risks and Affected areas. */
+/**
+ * The top of the overview: the title, then a 2×2 grid of tiles: Summary,
+ * Motivation; What changed with Affected areas, Risks.
+ */
 export function ChangeOverview({ review, tones, onOpenStep }: ChangeOverviewProps) {
   const additions = review.files.reduce((sum, file) => sum + file.additions, 0);
   const deletions = review.files.reduce((sum, file) => sum + file.deletions, 0);
@@ -21,74 +24,97 @@ export function ChangeOverview({ review, tones, onOpenStep }: ChangeOverviewProp
     <div>
       <div className="animate-rise">
         <p className="font-mono text-eyebrow text-ink-muted uppercase">
-          Review by {review.author.agent} · {review.files.length}{" "}
-          {review.files.length === 1 ? "file" : "files"} ·{" "}
+          {review.files.length} {review.files.length === 1 ? "file" : "files"} ·{" "}
           <span className="text-diff-add-ink">+{additions}</span>{" "}
           <span className="text-diff-del-ink">−{deletions}</span>
         </p>
-        <h1 className="mt-3 text-heading text-ink-display">{review.title}</h1>
+        <h1 className="mt-1.5 text-heading text-ink-display">{review.title}</h1>
       </div>
 
-      <div className="mt-10 space-y-8">
-        <Row id="summary-title" title="Summary" delay={60}>
-          <p className="text-lead text-ink-heading">{review.summary}</p>
-        </Row>
+      <div className="mt-3 grid gap-2 lg:grid-cols-2">
+        <Card>
+          <Row id="summary-title" title="Summary" delay={60}>
+            <p className="text-body text-ink-heading">{review.summary}</p>
+          </Row>
+        </Card>
 
-        <Row id="motivation-title" title="Motivation" delay={120}>
-          <p className="text-lead text-ink-soft">{review.motivation.text}</p>
-          {review.motivation.inferred && (
-            <p className="mt-3 inline-flex rounded-sm bg-surface-soft px-2 py-0.5 font-mono text-caption text-ink-muted">
-              Inferred from the code, not stated in the PR or commits
-            </p>
-          )}
-        </Row>
+        <Card>
+          <Row id="motivation-title" title="Motivation" delay={120}>
+            <p className="text-body text-ink-soft">{review.motivation.text}</p>
+            {review.motivation.inferred && (
+              <p className="mt-1.5 inline-flex rounded-sm bg-surface-soft px-2 py-0.5 font-mono text-caption text-ink-muted">
+                Inferred from the code, not stated in the PR or commits
+              </p>
+            )}
+          </Row>
+        </Card>
 
-        <Row id="what-changed-title" title="What changed" delay={180}>
-          <ol className="space-y-4">
-            {review.changes.map((item, index) => (
-              <li
-                // Change items have no id; their order is their identity.
-                // biome-ignore lint/suspicious/noArrayIndexKey: static list
-                key={index}
-                className="flex gap-4"
-              >
-                <span className="w-7 shrink-0 pt-[5px] font-mono text-eyebrow text-ink-faint">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lead text-ink-heading">
-                  <span>{item.text}</span>
-                  {item.labels.map((labelId) => (
-                    <LabelChip key={labelId} labelId={labelId} tones={tones} />
-                  ))}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </Row>
-
-        <Row id="risks-title" title="Risks" delay={240}>
-          <RiskList review={review} onOpenStep={onOpenStep} />
-        </Row>
-
-        {review.labels.length > 0 && (
-          <Row id="areas-title" title="Affected areas" delay={300}>
-            <ul className="flex flex-wrap gap-x-8 gap-y-3">
-              {review.labels.map((label) => (
-                <li key={label.id} className="flex items-center gap-3">
-                  <LabelChip labelId={label.id} tones={tones} />
-                  <span className="text-body text-ink-muted">
-                    {label.description ?? label.name}
-                    <span className="text-ink-faint">
-                      {" "}
-                      · {stepCount(label.id)} {stepCount(label.id) === 1 ? "step" : "steps"}
-                    </span>
+        <Card>
+          <Row id="what-changed-title" title="What changed" delay={180}>
+            <ol className="space-y-1">
+              {review.changes.map((item, index) => (
+                <li
+                  // Change items have no id; their order is their identity.
+                  // biome-ignore lint/suspicious/noArrayIndexKey: static list
+                  key={index}
+                  className="flex gap-2"
+                >
+                  <span className="w-5 shrink-0 pt-[3px] font-mono text-eyebrow text-ink-faint">
+                    {String(index + 1).padStart(2, "0")}
                   </span>
+                  <p className="text-body text-ink-heading">
+                    {item.text}
+                    {item.labels.map((labelId) => (
+                      <span key={labelId} className="ml-2 inline-block align-[1px]">
+                        <LabelChip labelId={labelId} tones={tones} size="sm" />
+                      </span>
+                    ))}
+                  </p>
                 </li>
               ))}
-            </ul>
+            </ol>
           </Row>
-        )}
+
+          {review.labels.length > 0 && (
+            <Row id="areas-title" title="Affected areas" delay={240}>
+              <ul className="space-y-1">
+                {review.labels.map((label) => (
+                  <li key={label.id} className="flex items-start gap-2">
+                    {/* As tall as one line of text-small, so the chip centres on the first line. */}
+                    <span className="flex h-[17px] shrink-0 items-center">
+                      <LabelChip labelId={label.id} tones={tones} size="sm" />
+                    </span>
+                    <span className="min-w-0 text-small text-ink-muted">
+                      {label.description ?? label.name}
+                      <span className="text-ink-faint">
+                        {" "}
+                        · {stepCount(label.id)} {stepCount(label.id) === 1 ? "step" : "steps"}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Row>
+          )}
+        </Card>
+
+        <Card>
+          <Row id="risks-title" title="Risks" delay={300}>
+            <RiskList review={review} onOpenStep={onOpenStep} />
+          </Row>
+        </Card>
       </div>
+    </div>
+  );
+}
+
+/** One tile of the overview's grid. */
+function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      className={`space-y-3 rounded-xl border border-hairline bg-surface px-4 py-2.5 ${className}`}
+    >
+      {children}
     </div>
   );
 }
@@ -100,17 +126,14 @@ interface RowProps {
   children: ReactNode;
 }
 
-/** One labeled part of the overview: its name on a separator line, the content below. */
+/** One labeled part of a tile: its name, the content below. */
 function Row({ id, title, delay, children }: RowProps) {
   return (
     <section aria-labelledby={id} className="animate-rise" style={{ animationDelay: `${delay}ms` }}>
-      <div className="flex items-center gap-4">
-        <h2 id={id} className="shrink-0 font-mono text-eyebrow text-ink-muted uppercase">
-          {title}
-        </h2>
-        <span aria-hidden="true" className="h-px flex-1 bg-hairline" />
-      </div>
-      <div className="mt-4 min-w-0">{children}</div>
+      <h2 id={id} className="font-mono text-eyebrow text-ink-muted uppercase">
+        {title}
+      </h2>
+      <div className="mt-1.5 min-w-0">{children}</div>
     </section>
   );
 }

@@ -76,8 +76,8 @@ test.describe("overview", () => {
       "Summary",
       "Motivation",
       "What changed",
-      "Risks",
       "Affected areas",
+      "Risks",
       "Start the semantic tour",
       "How the pieces connect",
     ]);
@@ -349,7 +349,8 @@ test.describe("sticky bars", () => {
       await page.goto("/");
       await page.getByRole("tab", { name: tab }).click();
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+      // The compact layout leaves little to scroll on short pages; any real scroll will do.
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
 
       expect((await header(page).boundingBox())?.y).toBe(0);
       await expect(page.getByRole("tablist")).toBeInViewport();

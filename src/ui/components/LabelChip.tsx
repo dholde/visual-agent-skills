@@ -9,7 +9,7 @@ interface LabelChipProps {
 
 const SIZES = {
   md: "h-6 px-2 text-caption",
-  sm: "h-[18px] px-1.5 text-[11px] leading-none",
+  sm: "h-[18px] px-1.5 text-caption leading-none",
 };
 
 export function LabelChip({ labelId, tones, size = "md" }: LabelChipProps) {

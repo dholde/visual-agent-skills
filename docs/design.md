@@ -20,6 +20,9 @@ before UI work, and keep the two in step when you change either.
 - **Readable first.** Body and secondary text keep a contrast of at least
   7:1 against the page (WCAG AAA), faint hints at least 4.5:1. Check new text
   colors against `canvas` and `surface`.
+- **Dense, not cramped.** Reviewers should see the whole change at a glance:
+  small type, tight spacing, tiles instead of long sections. The overview's
+  top part (progress, title, the four tiles) fits a 1280×800 screen.
 - **Quiet motion.** Animations are short and only show that something
   appeared or changed. All of them switch off, or hold still, under
   `prefers-reduced-motion`.
@@ -31,7 +34,7 @@ before UI work, and keep the two in step when you change either.
 | Token | Use |
 |---|---|
 | `canvas` | Page background, dark charcoal gray (`#262a29`) |
-| `surface` | Cards, panels, the diff, the selected tab; a step lighter than `canvas` |
+| `surface` | Cards, tiles, panels, the diff, the selected tab; a step lighter than `canvas` |
 | `surface-soft` | Quiet blocks inside a page: summaries, the chat input, hovered rows |
 | `surface-chip` | Fill of small option buttons and the "consider" severity chip |
 | `surface-toggle`, `surface-segment` | The tab track and a hovered tab |
@@ -85,22 +88,28 @@ and slow down reading. Headings are set with slightly negative letter spacing.
 
 | Token | Size / line height | Use |
 |---|---|---|
-| `text-heading` | 28 / 34, −0.6px | Page title of the overview |
-| `text-heading-sm` | 20 / 26, −0.4px | Step and section titles |
-| `text-name` | 17 / 24, −0.2px | Panel titles, such as the chat |
-| `text-lead` | 16 / 23 | Lead paragraphs |
-| `text-body` | 14 / 20 | Running text, summary, motivation, what changed |
-| `text-button` | 13 / 18 | Buttons and tabs |
-| `text-nav` | 13 / 18 | Spare, for navigation links |
-| `text-small` | 12.5 / 18 | Notes, risk text, step descriptions, options |
-| `text-caption` | 11 / 16 | Chips, line numbers, metadata |
-| `text-eyebrow` | 11 / 14, +1.2px | Small mono labels above sections, upper case |
+| `text-heading` | 24 / 30, −0.5px | Page title of the overview |
+| `text-heading-sm` | 17 / 22, −0.2px | Step title, section titles |
+| `text-name` | 15 / 20, −0.1px | Panel titles, such as the chat |
+| `text-lead` | 15 / 22 | Lead paragraphs |
+| `text-body` | 13 / 19 | Running text: summary, motivation, what and why of a step |
+| `text-button` | 12.5 / 17 | Buttons and tabs |
+| `text-nav` | 12.5 / 17 | Spare, for navigation links |
+| `text-small` | 12 / 17 | Notes, risk text, before/after, step descriptions |
+| `text-caption` | 11 / 15 | Label chips, line numbers, metadata, the tour's step bar |
+| `text-eyebrow` | 10.5 / 13, +1.1px | Small mono labels above sections, upper case |
+| `text-micro` | 9 / 9 | Only the count inside the 14px open-points circle |
+
+**Sizes come only from these tokens.** Don't write one-off sizes such as
+`text-[11px]` or `tracking-[1.3px]` in components: change a token here and in
+`styles.css`, or add one, so every screen stays consistent. Overriding the line
+height (`leading-none`) for a chip or badge is fine.
 
 ## Shape and depth
 
 - **Radius:** `rounded-sm` (6px) for chips and small buttons, `rounded-md`
   (8px) for buttons and tabs, `rounded-lg` (16px) for inner panels,
-  `rounded-xl` (20px) for code blocks and the progress card,
+  `rounded-xl` (20px) for tiles, code blocks and the progress bar,
   `rounded-xxl` (24px) for the large page cards.
 - **Depth:** pages are flat. Separation comes from fills and hairlines, not
   shadows. The one shadow, `shadow-ring`, is a thin inset ring that marks a
@@ -118,8 +127,13 @@ and slow down reading. Headings are set with slightly negative letter spacing.
 - **Severity chips:** mono `text-caption`; critical is solid `accent-ember`,
   required is white with an ember ring, consider is grey.
 - **Labels:** the UI gives each label a tone from a fixed list in
-  `src/ui/labels.ts`, in order of appearance. Dense places such as the step
-  timeline use the small chip size.
+  `src/ui/labels.ts`, in order of appearance. Dense places (the overview, the
+  step timeline) use the small chip size.
+- **Overview tiles:** `surface` tiles with a `hairline` border, `rounded-xl`,
+  in a 2×2 grid: Summary | Motivation, then What changed with Affected areas |
+  Risks. Each part is a mono label with its content right below.
+- **Risk rows:** no boxes; severity chip, where the risk is and "Open the
+  step" on one line, the text below, rows split by hairlines.
 - **Mono labels:** `font-mono text-eyebrow uppercase`, in `ink-muted`, or
   `accent-ember` when they point at a risk.
 

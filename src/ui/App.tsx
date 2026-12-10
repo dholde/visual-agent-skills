@@ -141,7 +141,7 @@ function ReviewApp({ review, session }: ReviewAppProps) {
   useHeaderHeight(header);
 
   // Code needs room: the tour and the diff use a wider page than the overview.
-  const width = tab === "overview" ? "max-w-5xl" : "max-w-7xl";
+  const width = "max-w-7xl";
 
   return (
     <>
@@ -152,7 +152,7 @@ function ReviewApp({ review, session }: ReviewAppProps) {
         }`}
       >
         <div
-          className={`mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-4 sm:px-10 ${width}`}
+          className={`mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-2.5 sm:px-10 ${width}`}
         >
           <Tabs items={TABS} active={tab} onChange={setTab} />
           <SaveNote state={saver.state} />
@@ -184,7 +184,7 @@ function ReviewApp({ review, session }: ReviewAppProps) {
           role="tabpanel"
           aria-labelledby={`tab-${tab}`}
           // The tour starts right under the tabs; it needs the room for code.
-          className={`animate-fade ${tab === "tour" ? "mt-3" : "mt-8"}`}
+          className={`animate-fade ${tab === "tour" ? "mt-3" : "mt-4"}`}
         >
           {tab === "overview" && (
             <OverviewPage
