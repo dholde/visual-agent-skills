@@ -69,32 +69,35 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   /* Type scale (subset used by the app) */
-  --text-heading: 28px;
-  --text-heading--line-height: 34px;
-  --text-heading--letter-spacing: -0.6px;
-  --text-heading-sm: 20px;
-  --text-heading-sm--line-height: 26px;
-  --text-heading-sm--letter-spacing: -0.4px;
-  --text-name: 17px;
-  --text-name--line-height: 24px;
-  --text-name--letter-spacing: -0.2px;
-  --text-lead: 16px;
-  --text-lead--line-height: 23px;
-  --text-body: 14px;
-  --text-body--line-height: 20px;
+  --text-heading: 24px;
+  --text-heading--line-height: 30px;
+  --text-heading--letter-spacing: -0.5px;
+  --text-heading-sm: 17px;
+  --text-heading-sm--line-height: 22px;
+  --text-heading-sm--letter-spacing: -0.2px;
+  --text-name: 15px;
+  --text-name--line-height: 20px;
+  --text-name--letter-spacing: -0.1px;
+  --text-lead: 15px;
+  --text-lead--line-height: 22px;
+  --text-body: 13px;
+  --text-body--line-height: 19px;
   --text-body--letter-spacing: 0px;
-  --text-button: 13px;
-  --text-button--line-height: 18px;
+  --text-button: 12.5px;
+  --text-button--line-height: 17px;
   --text-button--letter-spacing: 0px;
-  --text-nav: 13px;
-  --text-nav--line-height: 18px;
-  --text-small: 12.5px;
-  --text-small--line-height: 18px;
+  --text-nav: 12.5px;
+  --text-nav--line-height: 17px;
+  --text-small: 12px;
+  --text-small--line-height: 17px;
   --text-caption: 11px;
-  --text-caption--line-height: 16px;
-  --text-eyebrow: 11px;
-  --text-eyebrow--line-height: 14px;
-  --text-eyebrow--letter-spacing: 1.2px;
+  --text-caption--line-height: 15px;
+  --text-eyebrow: 10.5px;
+  --text-eyebrow--line-height: 13px;
+  --text-eyebrow--letter-spacing: 1.1px;
+  /* Only for the count inside a 14px circle. */
+  --text-micro: 9px;
+  --text-micro--line-height: 9px;
 
   /* Corner radius scale */
   --radius-sm: 6px;

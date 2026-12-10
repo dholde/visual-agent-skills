@@ -82,7 +82,7 @@ export function StepRail({ steps, currentIndex, statuses, tones, onSelect }: Ste
                         : ""
                     } ${index > currentIndex ? "opacity-50" : ""}`}
                   />
-                  <span className="font-mono text-[11px] leading-none text-ink-faint">
+                  <span className="font-mono text-caption leading-none text-ink-faint">
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   {status.state === "reviewed" && (
@@ -95,7 +95,7 @@ export function StepRail({ steps, currentIndex, statuses, tones, onSelect }: Ste
                     <OpenPointsMark count={status.openPoints} animate={animate} />
                   )}
                   {step.risks.length > 0 && (
-                    <span title="Risks" className="font-mono text-[11px] text-accent-ember">
+                    <span title="Risks" className="font-mono text-caption text-accent-ember">
                       <span aria-hidden="true">⚠</span>
                       <span className="sr-only">Risks</span>
                     </span>
@@ -112,7 +112,7 @@ export function StepRail({ steps, currentIndex, statuses, tones, onSelect }: Ste
                   )}
                 </span>
                 <span
-                  className={`mt-1 line-clamp-2 text-[11px] leading-snug ${isCurrent ? "font-medium text-ink-heading" : "text-ink-muted"}`}
+                  className={`mt-1 line-clamp-2 text-caption ${isCurrent ? "font-medium text-ink-heading" : "text-ink-muted"}`}
                   title={step.title}
                 >
                   {step.title}
@@ -131,7 +131,7 @@ function OpenPointsMark({ count, animate }: { count: number; animate: boolean })
   return (
     <span
       title={openPointsText(count)}
-      className={`grid size-[14px] place-items-center rounded-full bg-accent-ember font-mono text-[9px] leading-none font-medium text-on-primary ${
+      className={`grid size-[14px] place-items-center rounded-full bg-accent-ember font-mono text-micro font-medium text-on-primary ${
         animate ? "animate-check-pop" : ""
       }`}
     >

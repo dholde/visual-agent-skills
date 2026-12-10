@@ -88,16 +88,22 @@ and slow down reading. Headings are set with slightly negative letter spacing.
 
 | Token | Size / line height | Use |
 |---|---|---|
-| `text-heading` | 28 / 34, −0.6px | Page title of the overview |
-| `text-heading-sm` | 20 / 26, −0.4px | Step and section titles |
-| `text-name` | 17 / 24, −0.2px | Panel titles, such as the chat |
-| `text-lead` | 16 / 23 | Lead paragraphs |
-| `text-body` | 14 / 20 | Running text, summary, motivation, what changed |
-| `text-button` | 13 / 18 | Buttons and tabs |
-| `text-nav` | 13 / 18 | Spare, for navigation links |
-| `text-small` | 12.5 / 18 | Notes, risk text, step descriptions, options |
-| `text-caption` | 11 / 16 | Chips, line numbers, metadata |
-| `text-eyebrow` | 11 / 14, +1.2px | Small mono labels above sections, upper case |
+| `text-heading` | 24 / 30, −0.5px | Page title of the overview |
+| `text-heading-sm` | 17 / 22, −0.2px | Step title, section titles |
+| `text-name` | 15 / 20, −0.1px | Panel titles, such as the chat |
+| `text-lead` | 15 / 22 | Lead paragraphs |
+| `text-body` | 13 / 19 | Running text: summary, motivation, what and why of a step |
+| `text-button` | 12.5 / 17 | Buttons and tabs |
+| `text-nav` | 12.5 / 17 | Spare, for navigation links |
+| `text-small` | 12 / 17 | Notes, risk text, before/after, step descriptions |
+| `text-caption` | 11 / 15 | Label chips, line numbers, metadata, the tour's step bar |
+| `text-eyebrow` | 10.5 / 13, +1.1px | Small mono labels above sections, upper case |
+| `text-micro` | 9 / 9 | Only the count inside the 14px open-points circle |
+
+**Sizes come only from these tokens.** Don't write one-off sizes such as
+`text-[11px]` or `tracking-[1.3px]` in components: change a token here and in
+`styles.css`, or add one, so every screen stays consistent. Overriding the line
+height (`leading-none`) for a chip or badge is fine.
 
 ## Shape and depth
 

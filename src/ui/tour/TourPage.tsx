@@ -97,9 +97,7 @@ export function TourPage({
 
   return (
     <div>
-      <p className="font-mono text-[11px] tracking-[1.3px] text-ink-muted uppercase">
-        Semantic tour
-      </p>
+      <p className="font-mono text-eyebrow text-ink-muted uppercase">Semantic tour</p>
       <div className="mt-0.5">
         <StepRail
           steps={steps}

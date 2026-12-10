@@ -79,11 +79,12 @@ export function ChangeOverview({ review, tones, onOpenStep }: ChangeOverviewProp
             <Row id="areas-title" title="Affected areas" delay={240}>
               <ul className="space-y-1">
                 {review.labels.map((label) => (
-                  <li key={label.id} className="flex gap-2">
-                    <span className="flex h-[18px] shrink-0 items-center">
+                  <li key={label.id} className="flex items-start gap-2">
+                    {/* As tall as one line of text-small, so the chip centres on the first line. */}
+                    <span className="flex h-[17px] shrink-0 items-center">
                       <LabelChip labelId={label.id} tones={tones} size="sm" />
                     </span>
-                    <span className="min-w-0 text-small leading-[18px] text-ink-muted">
+                    <span className="min-w-0 text-small text-ink-muted">
                       {label.description ?? label.name}
                       <span className="text-ink-faint">
                         {" "}
