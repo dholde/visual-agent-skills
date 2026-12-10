@@ -176,7 +176,7 @@ test.describe("step review boxes", () => {
     await expect(panel.getByText("Reviewed")).toBeVisible();
     await expect
       .poll(() => panel.evaluate((el) => getComputedStyle(el).backgroundColor))
-      .toBe("rgb(236, 247, 238)");
+      .toBe("rgb(37, 55, 44)");
 
     // The step's card in the timeline turns green too, and keeps its checkmark.
     const rail = page.getByRole("navigation", { name: "Tour steps" });
@@ -184,7 +184,7 @@ test.describe("step review boxes", () => {
     await expect(card).toContainText("Reviewed");
     await expect
       .poll(() => card.evaluate((el) => getComputedStyle(el).backgroundColor))
-      .toBe("rgb(236, 247, 238)");
+      .toBe("rgb(37, 55, 44)");
 
     await page.getByRole("button", { name: "Next step" }).click();
     await expect(card).toContainText("Reviewed");
@@ -207,7 +207,7 @@ test.describe("step review boxes", () => {
     await expect(panel.getByText("1 open point")).toBeVisible();
     await expect
       .poll(() => panel.evaluate((el) => getComputedStyle(el).backgroundColor))
-      .toBe("rgb(255, 225, 214)");
+      .toBe("rgb(59, 51, 48)");
 
     const card = page
       .getByRole("navigation", { name: "Tour steps" })

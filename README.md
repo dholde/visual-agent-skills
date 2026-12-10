@@ -61,3 +61,8 @@ See `AGENTS.md` for the commands and `docs/decisions.md` for the design.
 MIT, see `LICENSE`. `skills/visual-review/review-checklist.md` adapts parts
 of [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills)
 (MIT), credited at its end.
+
+The built skill (`skills/visual-review/vr.mjs` and `ui/`) bundles open source
+libraries, syntax grammars and fonts under their own licenses (MIT, SIL Open
+Font License and others). Their notices are in
+`skills/visual-review/THIRD-PARTY-NOTICES.md`.
