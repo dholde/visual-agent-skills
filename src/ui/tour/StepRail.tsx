@@ -27,7 +27,11 @@ const RING_OFFSET: Record<StepState, string> = {
   open: "ring-offset-badge-blush",
 };
 
-/** All steps as a horizontal timeline; the current one is raised. */
+/**
+ * All steps as a compact horizontal timeline: per step one line with the dot,
+ * number, marks, labels and the line to the next step, then the title (at
+ * most two lines). The current step is raised.
+ */
 export function StepRail({ steps, currentIndex, statuses, tones, onSelect }: StepRailProps) {
   const current = useRef<HTMLButtonElement>(null);
   // The state of each step when the rail appeared. A marker for that state is
@@ -46,7 +50,7 @@ export function StepRail({ steps, currentIndex, statuses, tones, onSelect }: Ste
   }, [currentIndex]);
 
   return (
-    <nav aria-label="Tour steps" className="-mx-2 overflow-x-auto px-2 pt-1 pb-2">
+    <nav aria-label="Tour steps" className="-mx-2 overflow-x-auto px-2 pt-0.5 pb-1">
       <ol className="flex gap-1">
         {steps.map((step, index) => {
           const isCurrent = index === currentIndex;
@@ -56,22 +60,22 @@ export function StepRail({ steps, currentIndex, statuses, tones, onSelect }: Ste
           const surface = isCurrent ? CURRENT[status.state] : "hover:bg-surface-soft";
 
           return (
-            <li key={step.id} className="relative min-w-36 flex-1">
+            <li key={step.id} className="min-w-min flex-1">
               <button
                 ref={isCurrent ? current : undefined}
                 type="button"
                 aria-current={isCurrent ? "step" : undefined}
                 onClick={() => onSelect(step.id)}
-                className={`group flex h-full w-full flex-col items-start rounded-md px-1.5 pt-1 pb-1.5 text-left transition-[background-color,box-shadow] duration-500 ease-out focus-visible:outline-2 focus-visible:outline-primary motion-reduce:transition-none ${surface}`}
+                className={`group flex h-full w-full flex-col items-start rounded-md px-1.5 py-1 text-left transition-[background-color,box-shadow] duration-500 ease-out focus-visible:outline-2 focus-visible:outline-primary motion-reduce:transition-none ${surface}`}
               >
-                <span
-                  className={`size-2.5 rounded-full transition-transform duration-150 group-hover:scale-125 ${stepDot(step.labels, tones)} ${
-                    isCurrent
-                      ? `ring-2 ring-primary ring-offset-[1.5px] ${RING_OFFSET[status.state]}`
-                      : ""
-                  } ${index > currentIndex ? "opacity-50" : ""}`}
-                />
-                <span className="mt-1.5 flex flex-wrap items-center gap-1">
+                <span className="flex w-full items-center gap-1">
+                  <span
+                    className={`size-2 shrink-0 rounded-full transition-transform duration-150 group-hover:scale-125 ${stepDot(step.labels, tones)} ${
+                      isCurrent
+                        ? `ring-2 ring-primary ring-offset-[1.5px] ${RING_OFFSET[status.state]}`
+                        : ""
+                    } ${index > currentIndex ? "opacity-50" : ""}`}
+                  />
                   <span className="font-mono text-[11px] leading-none text-ink-faint">
                     {String(index + 1).padStart(2, "0")}
                   </span>
@@ -84,28 +88,30 @@ export function StepRail({ steps, currentIndex, statuses, tones, onSelect }: Ste
                   {status.state === "open" && (
                     <OpenPointsMark count={status.openPoints} animate={animate} />
                   )}
-                  {step.labels.map((labelId) => (
-                    <LabelChip key={labelId} labelId={labelId} tones={tones} size="sm" />
-                  ))}
                   {step.risks.length > 0 && (
                     <span title="Risks" className="font-mono text-[11px] text-accent-ember">
                       <span aria-hidden="true">⚠</span>
                       <span className="sr-only">Risks</span>
                     </span>
                   )}
+                  {step.labels.map((labelId) => (
+                    <LabelChip key={labelId} labelId={labelId} tones={tones} size="sm" />
+                  ))}
+                  {/* The line to the next step fills what the marks leave free. */}
+                  {!isLast && (
+                    <span
+                      aria-hidden="true"
+                      className="-mr-3 ml-0.5 h-px min-w-2 flex-1 bg-hairline-card"
+                    />
+                  )}
                 </span>
                 <span
-                  className={`mt-1 text-[11px] leading-snug ${isCurrent ? "font-medium text-ink-heading" : "text-ink-muted"}`}
+                  className={`mt-1 line-clamp-2 text-[11px] leading-snug ${isCurrent ? "font-medium text-ink-heading" : "text-ink-muted"}`}
+                  title={step.title}
                 >
                   {step.title}
                 </span>
               </button>
-              {!isLast && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-[9px] right-[-6px] left-6 h-px bg-hairline-card"
-                />
-              )}
             </li>
           );
         })}

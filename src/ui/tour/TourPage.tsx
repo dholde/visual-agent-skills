@@ -100,7 +100,7 @@ export function TourPage({
       <p className="font-mono text-[11px] tracking-[1.3px] text-ink-muted uppercase">
         Semantic tour
       </p>
-      <div className="mt-1">
+      <div className="mt-0.5">
         <StepRail
           steps={steps}
           currentIndex={index}
@@ -112,7 +112,7 @@ export function TourPage({
 
       <div
         key={step.id}
-        className="mt-4 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+        className="mt-3 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
       >
         <StepDetails
           step={step}
