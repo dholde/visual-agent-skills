@@ -44,6 +44,25 @@ a step-by-step tour where each step shows only the code it is about, with its
 test coverage. You read it in a local web page, approve each part or comment
 on it, ask the agent about anything, and send the finished review back to it.
 
+**Find everything that matters at a glance on the overview:** summary,
+motivation, what changed, the affected areas and every risk, most severe first.
+
+![The overview of a review](docs/media/overview.gif)
+
+**Jump from a major risk straight to its step** and to the code it is about.
+
+![Opening the step of a critical risk from the overview](docs/media/risks.gif)
+
+**Review the change step by step**, each step with only the code it is about:
+approve each part, comment on it and move on.
+
+![Reviewing a step of the semantic tour](docs/media/tour.gif)
+
+**Ask the agent along the way**, right where the code is shown. It sees the
+step, the part and its code, and answers in the page.
+
+![Asking the agent about a risk](docs/media/chat.gif)
+
 Ask your agent for a visual review of the current branch or a pull request, or
 run `/visual-review`. It writes the review, opens it in your browser and waits
 for your questions and your finished review.
