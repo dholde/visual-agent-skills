@@ -22,6 +22,7 @@ Node 22+ and npm. The built `vr` also runs on Bun 1.2+ and Deno 2.0+ (docs/decis
 - `npm run build:server`: bundle only the `vr` command
 - `npm run build:skill`: build the skill's `vr.mjs` and `ui/` into `skills/visual-review/`; `npm run check:skill` fails if the committed build is out of date
 - `npm run smoke:runtimes`: run the built skill's `vr.mjs` (`build`, `serve`, `wait`, `answer`, `stop`, …) on every installed runtime: Node, Bun and Deno (`deno run -A`); missing runtimes are skipped. Run it after `npm run build:skill` when you change `src/runtime/`.
+- `npm run record:demos [-- <name> ...]`: build, then record the README's GIFs (`overview`, `risks`, `tour`, `chat`) into `docs/media/` from the sample review (Chrome and ffmpeg). Run it after UI changes that show in them.
 - `npm run vr -- <command>`: run the built `vr` command (`build`, `serve`, `status`, `stop`, `wait`, `answer`, `help`); run it inside the repository whose branch you review
 
 Before committing, run `npm run lint && npm run typecheck && npm test`, and `npm run test:e2e` after UI changes. After changing anything in `src/`, run `npm run build:skill` and commit the rebuilt `skills/visual-review/` with it.
