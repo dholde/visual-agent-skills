@@ -26,7 +26,7 @@ export function OverviewPage({
   onFinish,
 }: OverviewPageProps) {
   return (
-    <div className="space-y-12">
+    <div className="space-y-6">
       <ReviewProgress
         review={review}
         reviews={reviews}

@@ -20,6 +20,9 @@ before UI work, and keep the two in step when you change either.
 - **Readable first.** Body and secondary text keep a contrast of at least
   7:1 against the page (WCAG AAA), faint hints at least 4.5:1. Check new text
   colors against `canvas` and `surface`.
+- **Dense, not cramped.** Reviewers should see the whole change at a glance:
+  small type, tight spacing, tiles instead of long sections. The overview's
+  top part (progress, title, the four tiles) fits a 1280×800 screen.
 - **Quiet motion.** Animations are short and only show that something
   appeared or changed. All of them switch off, or hold still, under
   `prefers-reduced-motion`.
@@ -31,7 +34,7 @@ before UI work, and keep the two in step when you change either.
 | Token | Use |
 |---|---|
 | `canvas` | Page background, dark charcoal gray (`#262a29`) |
-| `surface` | Cards, panels, the diff, the selected tab; a step lighter than `canvas` |
+| `surface` | Cards, tiles, panels, the diff, the selected tab; a step lighter than `canvas` |
 | `surface-soft` | Quiet blocks inside a page: summaries, the chat input, hovered rows |
 | `surface-chip` | Fill of small option buttons and the "consider" severity chip |
 | `surface-toggle`, `surface-segment` | The tab track and a hovered tab |
@@ -100,7 +103,7 @@ and slow down reading. Headings are set with slightly negative letter spacing.
 
 - **Radius:** `rounded-sm` (6px) for chips and small buttons, `rounded-md`
   (8px) for buttons and tabs, `rounded-lg` (16px) for inner panels,
-  `rounded-xl` (20px) for code blocks and the progress card,
+  `rounded-xl` (20px) for tiles, code blocks and the progress bar,
   `rounded-xxl` (24px) for the large page cards.
 - **Depth:** pages are flat. Separation comes from fills and hairlines, not
   shadows. The one shadow, `shadow-ring`, is a thin inset ring that marks a
@@ -118,8 +121,13 @@ and slow down reading. Headings are set with slightly negative letter spacing.
 - **Severity chips:** mono `text-caption`; critical is solid `accent-ember`,
   required is white with an ember ring, consider is grey.
 - **Labels:** the UI gives each label a tone from a fixed list in
-  `src/ui/labels.ts`, in order of appearance. Dense places such as the step
-  timeline use the small chip size.
+  `src/ui/labels.ts`, in order of appearance. Dense places (the overview, the
+  step timeline) use the small chip size.
+- **Overview tiles:** `surface` tiles with a `hairline` border, `rounded-xl`,
+  in a 2×2 grid: Summary | Motivation, then What changed with Affected areas |
+  Risks. Each part is a mono label with its content right below.
+- **Risk rows:** no boxes; severity chip, where the risk is and "Open the
+  step" on one line, the text below, rows split by hairlines.
 - **Mono labels:** `font-mono text-eyebrow uppercase`, in `ink-muted`, or
   `accent-ember` when they point at a risk.
 

@@ -17,7 +17,7 @@ export function TourEntry({ review, tones, onOpenStep }: TourEntryProps) {
   return (
     <section
       aria-labelledby="tour-title"
-      className="animate-rise rounded-xxl border border-hairline bg-surface p-6 sm:p-10"
+      className="animate-rise rounded-xxl border border-hairline bg-surface p-4 sm:p-5"
       style={{ animationDelay: "160ms" }}
     >
       <div className="flex flex-wrap items-end justify-between gap-6">
@@ -25,7 +25,7 @@ export function TourEntry({ review, tones, onOpenStep }: TourEntryProps) {
           <p className="font-mono text-eyebrow text-ink-muted uppercase">
             Semantic tour · {steps.length} {steps.length === 1 ? "step" : "steps"}
           </p>
-          <h2 id="tour-title" className="mt-3 text-heading-sm text-ink-heading">
+          <h2 id="tour-title" className="mt-1 text-heading-sm text-ink-heading">
             Start the semantic tour
           </h2>
         </div>
@@ -46,7 +46,7 @@ export function TourEntry({ review, tones, onOpenStep }: TourEntryProps) {
         )}
       </div>
 
-      <ol className="mt-8">
+      <ol className="mt-3">
         {steps.map((step, index) => {
           const dot = stepDot(step.labels, tones);
           const isLast = index === steps.length - 1;
@@ -60,15 +60,15 @@ export function TourEntry({ review, tones, onOpenStep }: TourEntryProps) {
               {!isLast && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-9 left-6 h-[calc(100%-20px)] w-px -translate-x-1/2 bg-hairline"
+                  className="absolute top-7 left-6 h-[calc(100%-16px)] w-px -translate-x-1/2 bg-hairline"
                 />
               )}
               <button
                 type="button"
                 onClick={() => onOpenStep(step.id)}
-                className="group grid w-full grid-cols-[24px_1fr_auto] gap-x-4 rounded-lg p-3 text-left transition-colors duration-150 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-primary"
+                className="group grid w-full grid-cols-[24px_1fr_auto] gap-x-3 rounded-lg px-3 py-1.5 text-left transition-colors duration-150 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-primary"
               >
-                <span className="flex justify-center pt-2">
+                <span className="flex justify-center pt-1.5">
                   <span
                     className={`size-3 rounded-full ring-4 ring-surface transition-transform duration-150 group-hover:scale-125 group-hover:ring-surface-soft ${dot}`}
                   />
@@ -81,7 +81,7 @@ export function TourEntry({ review, tones, onOpenStep }: TourEntryProps) {
                     {step.labels.map((labelId) => (
                       <LabelChip key={labelId} labelId={labelId} tones={tones} />
                     ))}
-                    <span className="text-name text-ink-heading">{step.title}</span>
+                    <span className="text-body font-medium text-ink-heading">{step.title}</span>
                     {step.risks.length > 0 && (
                       <RiskBadge
                         count={step.risks.length}
@@ -89,7 +89,7 @@ export function TourEntry({ review, tones, onOpenStep }: TourEntryProps) {
                       />
                     )}
                   </span>
-                  <span className="mt-1 block max-w-2xl text-body text-ink-muted">
+                  <span className="mt-0.5 block max-w-2xl text-small text-ink-muted">
                     {step.summary}
                   </span>
                 </span>

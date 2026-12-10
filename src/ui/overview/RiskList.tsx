@@ -56,8 +56,8 @@ export function RiskList({ review, onOpenStep }: RiskListProps) {
 
   return (
     <div>
-      <p className="mb-3 pt-0.5 font-mono text-caption text-ink-muted">{counts}</p>
-      <ul className="space-y-3">
+      <p className="mb-1 font-mono text-caption text-ink-muted">{counts}</p>
+      <ul className="divide-y divide-hairline">
         {entries.map((entry) => (
           <RiskItem
             key={entry.key}
@@ -69,7 +69,7 @@ export function RiskList({ review, onOpenStep }: RiskListProps) {
               <button
                 type="button"
                 onClick={() => entry.stepId && onOpenStep(entry.stepId)}
-                className="group mt-3 inline-flex items-center gap-1.5 rounded-sm text-small font-medium text-accent-ember hover:text-ink-warm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="group ml-auto inline-flex shrink-0 items-center gap-1 rounded-sm font-sans text-small font-medium text-accent-ember normal-case tracking-normal hover:text-ink-warm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 Open the step
                 <span
@@ -94,26 +94,24 @@ interface RiskItemProps {
   children?: ReactNode;
 }
 
-/** One risk, in the same warm box as the risks of a step in the tour. */
+/** One risk as a compact row: severity, where it is and a link to it, then the text. */
 function RiskItem({ severity, source, text, children }: RiskItemProps) {
   return (
-    <li
-      className={`rounded-lg border-l-2 px-4 py-3 ${
-        severity === "consider"
-          ? "border-y border-r border-hairline border-l-hairline-card bg-surface"
-          : "border-accent-ember bg-badge-blush"
-      }`}
-    >
+    <li className="py-1">
       <p
-        className={`flex flex-wrap items-center gap-2 font-mono text-eyebrow uppercase ${
+        className={`flex items-center gap-2 font-mono text-eyebrow uppercase ${
           severity === "consider" ? "text-ink-muted" : "text-accent-ember"
         }`}
       >
         <SeverityChip severity={severity} />
-        {source}
+        <span className="min-w-0 truncate">{source}</span>
+        {children}
       </p>
-      <p className="mt-2 text-small text-ink-warm">{text}</p>
-      {children}
+      <p
+        className={`mt-1 text-small ${severity === "consider" ? "text-ink-soft" : "text-ink-warm"}`}
+      >
+        {text}
+      </p>
     </li>
   );
 }

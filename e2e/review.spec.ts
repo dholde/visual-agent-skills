@@ -76,8 +76,8 @@ test.describe("overview", () => {
       "Summary",
       "Motivation",
       "What changed",
-      "Risks",
       "Affected areas",
+      "Risks",
       "Start the semantic tour",
       "How the pieces connect",
     ]);
