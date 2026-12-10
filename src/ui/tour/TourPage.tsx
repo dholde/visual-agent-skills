@@ -110,7 +110,7 @@ export function TourPage({
 
       <div
         key={step.id}
-        className="mt-3 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+        className="mt-3 grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
       >
         <StepDetails
           step={step}

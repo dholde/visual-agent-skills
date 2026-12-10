@@ -132,24 +132,24 @@ export function StepDetails({
           {(step.before || step.after) && (
             <dl className="mt-1.5 space-y-1">
               {step.before && (
-                <div>
-                  <dt className="flex items-center gap-1.5 font-mono text-eyebrow text-diff-del-ink uppercase">
+                <div className="flex gap-2">
+                  <dt className="flex w-16 shrink-0 items-center gap-1.5 self-start pt-[3px] font-mono text-eyebrow text-diff-del-ink uppercase">
                     <span
                       aria-hidden="true"
                       className="size-2 rounded-full border-[1.5px] border-diff-del-ink"
                     />
                     Before
                   </dt>
-                  <dd className="mt-0.5 pl-3.5 text-small text-ink-muted">{step.before}</dd>
+                  <dd className="text-small text-ink-muted">{step.before}</dd>
                 </div>
               )}
               {step.after && (
-                <div>
-                  <dt className="flex items-center gap-1.5 font-mono text-eyebrow text-diff-add-ink uppercase">
+                <div className="flex gap-2">
+                  <dt className="flex w-16 shrink-0 items-center gap-1.5 self-start pt-[3px] font-mono text-eyebrow text-diff-add-ink uppercase">
                     <span aria-hidden="true" className="size-2 rounded-full bg-diff-add-ink" />
                     After
                   </dt>
-                  <dd className="mt-0.5 pl-3.5 text-small text-ink">{step.after}</dd>
+                  <dd className="text-small text-ink">{step.after}</dd>
                 </div>
               )}
             </dl>
