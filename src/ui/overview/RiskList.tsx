@@ -1,10 +1,19 @@
 import type { ReactNode } from "react";
 import type { Review, RiskSeverity } from "../../shared/review";
-import { bySeverity, SeverityChip } from "../components/SeverityChip";
+import type { BoxReview } from "../../shared/session";
+import { ReviewSection } from "../components/ReviewSection";
+import { bySeverity, moreSevere, SeverityChip } from "../components/SeverityChip";
 
 interface RiskListProps {
   review: Review;
   onOpenStep: (stepId: string) => void;
+  /** The reviewer's judgement of the change-wide risks. */
+  risks: BoxReview;
+  onRisks: (value: BoxReview) => void;
+  /** Opens the chat about the change-wide risks; without it (no server) the option is off. */
+  onAsk?: () => void;
+  /** Questions asked about the change-wide risks so far. */
+  questions?: number;
 }
 
 interface Entry {
@@ -17,17 +26,20 @@ interface Entry {
 
 /**
  * Every risk of the review, most severe first: the risks of the whole change
- * and those of the steps, each step risk with a link to its step.
+ * (judged here as one group, like a step's risks) and those of the steps,
+ * each step risk with a link to its step.
  */
-export function RiskList({ review, onOpenStep }: RiskListProps) {
-  const entries: Entry[] = bySeverity([
-    ...review.risks.map((risk) => ({
-      key: `change:${risk.text}`,
-      severity: risk.severity,
-      text: risk.text,
-      source: "Whole change",
-    })),
-    ...review.steps.flatMap((step, index) =>
+export function RiskList({
+  review,
+  onOpenStep,
+  risks,
+  onRisks,
+  onAsk,
+  questions = 0,
+}: RiskListProps) {
+  const changeRisks = bySeverity(review.risks);
+  const stepEntries: Entry[] = bySeverity(
+    review.steps.flatMap((step, index) =>
       step.risks.map((risk) => ({
         key: `${step.id}:${risk.text}`,
         severity: risk.severity,
@@ -36,7 +48,15 @@ export function RiskList({ review, onOpenStep }: RiskListProps) {
         stepId: step.id,
       })),
     ),
-  ]);
+  );
+  const entries = [...changeRisks, ...stepEntries];
+  // The change-wide risks are one judged group, placed by its most severe risk:
+  // step risks more severe than that come before it, so critical risks stay on top.
+  const groupSeverity = changeRisks[0]?.severity;
+  const stepsBefore = groupSeverity
+    ? stepEntries.filter((entry) => moreSevere(entry.severity, groupSeverity))
+    : [];
+  const stepsAfter = stepEntries.slice(stepsBefore.length);
 
   if (entries.length === 0) {
     return <p className="pt-0.5 text-body text-ink-muted">The agent noted no risks.</p>;
@@ -54,11 +74,10 @@ export function RiskList({ review, onOpenStep }: RiskListProps) {
     .map(([severity, word]) => `${count(severity)} ${word}`)
     .join(" · ");
 
-  return (
-    <div>
-      <p className="mb-1 font-mono text-caption text-ink-muted">{counts}</p>
-      <ul className="divide-y divide-hairline">
-        {entries.map((entry) => (
+  const stepList = (list: Entry[], border: string) =>
+    list.length > 0 && (
+      <ul className={`divide-y divide-hairline ${changeRisks.length > 0 ? border : ""}`}>
+        {list.map((entry) => (
           <RiskItem
             key={entry.key}
             severity={entry.severity}
@@ -83,13 +102,39 @@ export function RiskList({ review, onOpenStep }: RiskListProps) {
           </RiskItem>
         ))}
       </ul>
+    );
+
+  return (
+    <div>
+      <p className="mb-1 font-mono text-caption text-ink-muted">{counts}</p>
+      {stepList(stepsBefore, "border-b border-hairline")}
+      {changeRisks.length > 0 && (
+        <ReviewSection
+          box="risks"
+          title="Whole change"
+          approveLabel="Acknowledged"
+          warm
+          headingLevel={3}
+          value={risks}
+          onChange={onRisks}
+          onAsk={onAsk}
+          questions={questions}
+        >
+          <ul className="divide-y divide-hairline">
+            {changeRisks.map((risk) => (
+              <RiskItem key={risk.text} severity={risk.severity} text={risk.text} />
+            ))}
+          </ul>
+        </ReviewSection>
+      )}
+      {stepList(stepsAfter, "border-t border-hairline")}
     </div>
   );
 }
 
 interface RiskItemProps {
   severity: RiskSeverity;
-  source: string;
+  source?: string;
   text: string;
   children?: ReactNode;
 }
@@ -104,7 +149,7 @@ function RiskItem({ severity, source, text, children }: RiskItemProps) {
         }`}
       >
         <SeverityChip severity={severity} />
-        <span className="min-w-0 truncate">{source}</span>
+        {source && <span className="min-w-0 truncate">{source}</span>}
         {children}
       </p>
       <p

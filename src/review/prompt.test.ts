@@ -40,4 +40,21 @@ describe("questionPrompt", () => {
       'The step "removed-step" is no longer',
     );
   });
+
+  it("gives the change-wide risks when the question is about the whole change", () => {
+    const asked: ChatEntry = {
+      id: "q-1",
+      box: "risks",
+      question: "Must existing deployments change?",
+      askedAt: "2026-12-07T10:00:00Z",
+    };
+
+    const prompt = questionPrompt(review, [asked], asked);
+
+    expect(prompt).toContain("Part: Risks of the whole change");
+    expect(prompt).toContain("- [required] Existing deployments must set DATABASE_URL");
+    expect(prompt).toContain("- [consider] Data in the old in-memory arrays is not migrated");
+    expect(prompt).not.toContain("Step ");
+    expect(prompt).toContain("Question:\nMust existing deployments change?");
+  });
 });

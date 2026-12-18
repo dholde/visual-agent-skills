@@ -3,9 +3,9 @@ import type { Anchor, Step, TestCoverage } from "../../shared/review";
 import { type BoxId, type BoxReview, openPointsText, type StepStatus } from "../../shared/session";
 import { splitPath } from "../code/FileHeader";
 import { LabelChip } from "../components/LabelChip";
+import { ReviewSection } from "../components/ReviewSection";
 import { bySeverity, SeverityChip } from "../components/SeverityChip";
 import type { LabelToneMap } from "../labels";
-import { ReviewSection } from "./ReviewSection";
 
 interface StepDetailsProps {
   step: Step;

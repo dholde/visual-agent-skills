@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Review } from "../../shared/review";
+import type { BoxReview } from "../../shared/session";
 import { LabelChip } from "../components/LabelChip";
 import type { LabelToneMap } from "../labels";
 import { RiskList } from "./RiskList";
@@ -8,13 +9,25 @@ interface ChangeOverviewProps {
   review: Review;
   tones: LabelToneMap;
   onOpenStep: (stepId: string) => void;
+  risks: BoxReview;
+  onRisks: (value: BoxReview) => void;
+  onAskRisks?: () => void;
+  riskQuestions?: number;
 }
 
 /**
  * The top of the overview: the title, then a 2×2 grid of tiles: Summary,
  * Motivation; What changed with Affected areas, Risks.
  */
-export function ChangeOverview({ review, tones, onOpenStep }: ChangeOverviewProps) {
+export function ChangeOverview({
+  review,
+  tones,
+  onOpenStep,
+  risks,
+  onRisks,
+  onAskRisks,
+  riskQuestions,
+}: ChangeOverviewProps) {
   const additions = review.files.reduce((sum, file) => sum + file.additions, 0);
   const deletions = review.files.reduce((sum, file) => sum + file.deletions, 0);
   const stepCount = (labelId: string) =>
@@ -100,7 +113,14 @@ export function ChangeOverview({ review, tones, onOpenStep }: ChangeOverviewProp
 
         <Card>
           <Row id="risks-title" title="Risks" delay={300}>
-            <RiskList review={review} onOpenStep={onOpenStep} />
+            <RiskList
+              review={review}
+              onOpenStep={onOpenStep}
+              risks={risks}
+              onRisks={onRisks}
+              onAsk={onAskRisks}
+              questions={riskQuestions}
+            />
           </Row>
         </Card>
       </div>

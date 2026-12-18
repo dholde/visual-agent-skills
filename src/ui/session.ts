@@ -14,7 +14,7 @@ export async function loadSession(): Promise<Session | undefined> {
 
 export type { SaveState } from "../sdk/react";
 
-/** Saves session changes through the server's actions (`set-box`, `set-position`). */
+/** Saves session changes through the server's actions (`set-box`, `set-risks`, `set-position`). */
 export function useSessionSaver() {
   return useActionSaver(client);
 }

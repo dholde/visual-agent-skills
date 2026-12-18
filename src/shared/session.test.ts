@@ -3,9 +3,11 @@ import { sampleReview } from "../ui/fixtures/sample";
 import {
   type BOX_IDS,
   type BoxReview,
+  EMPTY_BOX,
   openPointsText,
   progress,
   reviewSummary,
+  type Session,
   type StepReviews,
   stepStatus,
 } from "./session";
@@ -54,10 +56,53 @@ describe("openPointsText", () => {
   });
 });
 
-describe("reviewSummary", () => {
-  // The sample has one critical risk, on step 6.
+describe("progress", () => {
   const review = sampleReview();
   const all = (value: BoxReview) => ({ what: value, why: value, risks: value, tests: value });
+  const steps = Object.fromEntries(review.steps.map((step) => [step.id, all(approved)]));
+
+  it("is incomplete while the risks of the whole change are untouched", () => {
+    expect(progress(review, steps, EMPTY_BOX)).toMatchObject({
+      reviewed: 7,
+      complete: false,
+      openPoints: 0,
+    });
+  });
+
+  it("ignores a leftover judgement when the review has no change-wide risks", () => {
+    const leftover = { checked: false, comment: "From an older build of the review." };
+    expect(progress({ ...review, risks: [] }, steps, EMPTY_BOX)).toMatchObject({ complete: true });
+    expect(progress({ ...review, risks: [] }, steps, leftover)).toMatchObject({
+      complete: true,
+      openPoints: 0,
+    });
+  });
+
+  it("counts a comment on the change-wide risks as an open point", () => {
+    const risks = { checked: false, comment: "Document the empty database." };
+    expect(progress(review, steps, risks)).toMatchObject({
+      reviewed: 7,
+      complete: true,
+      openPoints: 1,
+    });
+  });
+
+  it("is complete when every step and the change-wide risks are acknowledged", () => {
+    expect(progress(review, steps, approved)).toMatchObject({ reviewed: 7, complete: true });
+  });
+});
+
+describe("reviewSummary", () => {
+  // The sample has one critical risk, on step 6, and two change-wide risks.
+  const review = sampleReview();
+  const all = (value: BoxReview) => ({ what: value, why: value, risks: value, tests: value });
+  const session = (partial: Partial<Session> & Pick<Session, "steps">): Session => ({
+    schemaVersion: 1,
+    reviewFingerprint: review.change.fingerprint,
+    risks: approved,
+    chat: [],
+    ...partial,
+  });
 
   it("lists critical risks, open points, notes, unanswered questions and what to do next", () => {
     const steps: Record<string, Partial<Record<(typeof BOX_IDS)[number], BoxReview>>> = {};
@@ -68,20 +113,28 @@ describe("reviewSummary", () => {
     };
     steps["add-repositories"] = { ...all(approved), why: { checked: true, comment: "Fine." } };
 
-    const summary = reviewSummary(review, {
-      schemaVersion: 1,
-      reviewFingerprint: review.change.fingerprint,
-      steps,
-      chat: [
-        {
-          id: "q-1",
-          stepId: "connect-database",
-          box: "why",
-          question: "Why check at startup?",
-          askedAt: "2026-12-07T10:00:00Z",
-        },
-      ],
-    });
+    const summary = reviewSummary(
+      review,
+      session({
+        steps,
+        risks: { checked: false, comment: "Say that DATABASE_URL is required." },
+        chat: [
+          {
+            id: "q-1",
+            stepId: "connect-database",
+            box: "why",
+            question: "Why check at startup?",
+            askedAt: "2026-12-07T10:00:00Z",
+          },
+          {
+            id: "q-2",
+            box: "risks",
+            question: "Must existing deployments change?",
+            askedAt: "2026-12-07T10:01:00Z",
+          },
+        ],
+      }),
+    );
 
     expect(summary).toBe(
       [
@@ -93,6 +146,7 @@ describe("reviewSummary", () => {
         `- Step 6 · Serve requests from the database: "${review.steps[5]?.risks[0]?.text}" (acknowledged by the reviewer)`,
         "",
         "Open points (the reviewer did not approve these parts):",
+        '- Whole change · Risks: "Say that DATABASE_URL is required."',
         '- Step 2 · Add database config · Test coverage: "Test a non-numeric pool size."',
         "",
         "Notes on approved parts:",
@@ -100,6 +154,7 @@ describe("reviewSummary", () => {
         "",
         "Questions still without an answer:",
         '- q-1 · Step 4 · Connect database · Why: "Why check at startup?"',
+        '- q-2 · Whole change · Risks: "Must existing deployments change?"',
         "",
         "Next: treat the open points like review comments from the user. Address them, or explain why not, and tell the user what you did.",
       ].join("\n"),
@@ -109,17 +164,21 @@ describe("reviewSummary", () => {
   it("says the review is complete when nothing is open", () => {
     const steps = Object.fromEntries(review.steps.map((step) => [step.id, all(approved)]));
 
-    const summary = reviewSummary(review, {
-      schemaVersion: 1,
-      reviewFingerprint: review.change.fingerprint,
-      steps,
-      chat: [],
-    });
+    const summary = reviewSummary(review, session({ steps }));
 
     expect(summary).toContain("Steps: 7 of 7 reviewed, 0 with open points.");
     expect(summary).toContain(
       "Next: there are no open points. Tell the user the review is complete.",
     );
-    expect(progress(review, steps)).toMatchObject({ reviewed: 7, complete: true });
+    expect(progress(review, steps, approved)).toMatchObject({ reviewed: 7, complete: true });
+  });
+
+  it("lists the change-wide risks as not reviewed when they are untouched", () => {
+    const steps = Object.fromEntries(review.steps.map((step) => [step.id, all(approved)]));
+
+    const summary = reviewSummary(review, session({ steps, risks: EMPTY_BOX }));
+
+    expect(summary).toContain("Not reviewed yet:");
+    expect(summary).toContain("- Whole change · Risks");
   });
 });

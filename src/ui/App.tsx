@@ -5,6 +5,7 @@ import {
   type BoxReview,
   boxReview,
   type ChatEntry,
+  EMPTY_BOX,
   type Session,
   SessionSchema,
   type StepReviews,
@@ -87,12 +88,13 @@ function ReviewApp({ review, session }: ReviewAppProps) {
   });
   // The reviewer's approvals and comments, saved to the server as they change.
   const [reviews, setReviews] = useState<StepReviews>(session?.steps ?? {});
+  const [risks, setRisks] = useState<BoxReview>(session?.risks ?? EMPTY_BOX);
   const saver = useSessionSaver();
   const freshness = useFreshness();
   // The conversation with the agent, kept current by the server's events.
   const [chat, setChat] = useState<readonly ChatEntry[]>(session?.chat ?? []);
   const [agent, setAgent] = useState<AgentStatus>({ listening: false });
-  const [chatAbout, setChatAbout] = useState<{ stepId: string; box: BoxId } | undefined>();
+  const [chatAbout, setChatAbout] = useState<{ stepId?: string; box: BoxId } | undefined>();
   const [finishedAt, setFinishedAt] = useState<string | undefined>(session?.finishedAt);
   useServerEvents({
     onState: (next) => {
@@ -107,12 +109,18 @@ function ReviewApp({ review, session }: ReviewAppProps) {
     setFinishedAt(updated.finishedAt);
   };
 
-  const ask = async (stepId: string, box: BoxId, text: string) => {
-    const updated = SessionSchema.parse(await client.action("ask", { stepId, box, text }));
+  const ask = async (about: { stepId?: string; box: BoxId }, text: string) => {
+    const payload = about.stepId
+      ? { stepId: about.stepId, box: about.box, text }
+      : { box: about.box, text };
+    const updated = SessionSchema.parse(await client.action("ask", payload));
     setChat(updated.chat);
   };
-  const chatStepIndex = review.steps.findIndex((step) => step.id === chatAbout?.stepId);
-  const chatStep = review.steps[chatStepIndex];
+  const chatStepIndex = chatAbout?.stepId
+    ? review.steps.findIndex((step) => step.id === chatAbout.stepId)
+    : -1;
+  const chatStep = chatStepIndex >= 0 ? review.steps[chatStepIndex] : undefined;
+  const chatOpen = Boolean(chatAbout && (chatAbout.stepId === undefined || chatStep));
 
   const changeBox = (step: string, box: BoxId, value: BoxReview) => {
     const before = boxReview(reviews, step, box);
@@ -124,6 +132,12 @@ function ReviewApp({ review, session }: ReviewAppProps) {
       { stepId: step, box, ...value },
       value.comment !== before.comment ? 400 : 0,
     );
+  };
+
+  const changeRisks = (value: BoxReview) => {
+    const before = risks;
+    setRisks(value);
+    saver.save("risks", "set-risks", value, value.comment !== before.comment ? 400 : 0);
   };
 
   const changeStep = (id: string) => {
@@ -192,6 +206,9 @@ function ReviewApp({ review, session }: ReviewAppProps) {
               tones={tones}
               onOpenStep={openStep}
               reviews={reviews}
+              risks={risks}
+              onRisks={changeRisks}
+              onAskRisks={token ? () => setChatAbout({ box: "risks" }) : undefined}
               chat={chat}
               finishedAt={finishedAt}
               onFinish={token ? finish : undefined}
@@ -215,15 +232,23 @@ function ReviewApp({ review, session }: ReviewAppProps) {
         </main>
       </div>
 
-      {chatAbout && chatStep && (
+      {chatOpen && chatAbout && (
         <ChatDrawer
-          key={`${chatAbout.stepId}:${chatAbout.box}`}
-          step={chatStep}
-          stepNumber={chatStepIndex + 1}
+          key={chatAbout.stepId ? `${chatAbout.stepId}:${chatAbout.box}` : "change:risks"}
           box={chatAbout.box}
+          context={
+            chatStep
+              ? `Step ${String(chatStepIndex + 1).padStart(2, "0")} · ${chatStep.title}`
+              : "Whole change"
+          }
+          emptyHint={
+            chatStep
+              ? "Ask about this part. The agent sees the step, this part and its code."
+              : "Ask about this part. The agent sees the risks of the whole change."
+          }
           entries={thread(chat, chatAbout.stepId, chatAbout.box)}
           agent={agent}
-          onAsk={(text) => ask(chatAbout.stepId, chatAbout.box, text)}
+          onAsk={(text) => ask(chatAbout, text)}
           onClose={() => setChatAbout(undefined)}
         />
       )}

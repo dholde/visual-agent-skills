@@ -5,7 +5,8 @@ import type { Review } from "./review";
  * The reviewer's work on a review: `.visual-review/<branch>/session.json`,
  * local only and written by the server alone (docs/decisions.md #7, #12).
  *
- * Each part of a step gets an approval and a comment:
+ * Each part of a step, and the risks of the whole change, gets an approval
+ * and a comment:
  * - approved ("Looks good", or "Acknowledged" for risks), with or without a note
  * - not approved, with a comment: an open point (objection, question, change request)
  * - neither: not reviewed yet
@@ -24,6 +25,8 @@ export const BoxReviewSchema = z.object({
 
 export type BoxReview = z.infer<typeof BoxReviewSchema>;
 
+export const EMPTY_BOX: BoxReview = { checked: false, comment: "" };
+
 /** Box reviews by step id, then by box. Step ids are the review's stable ids (#14). */
 export const StepReviewsSchema = z.record(
   z.string(),
@@ -34,25 +37,43 @@ export type StepReviews = Readonly<Record<string, Partial<Record<BoxId, BoxRevie
 
 export const PositionSchema = z.object({ stepId: z.string().min(1) });
 
-/** A question the reviewer asked the agent about one part of a step, and its answer. */
-export const ChatEntrySchema = z.object({
-  id: z.string().min(1),
-  stepId: z.string().min(1),
-  box: BoxIdSchema,
-  question: z.string().min(1),
-  askedAt: z.string(),
-  answer: z.string().optional(),
-  answeredAt: z.string().optional(),
-});
+const QuestionTextSchema = z.string().trim().min(1, "The question is empty.").max(20_000);
+
+/**
+ * A question the reviewer asked the agent, and its answer. `stepId` is set
+ * when the question is about a part of a step; without it, the question is
+ * about the risks of the whole change.
+ */
+export const ChatEntrySchema = z
+  .object({
+    id: z.string().min(1),
+    stepId: z.string().min(1).optional(),
+    box: BoxIdSchema,
+    question: z.string().min(1),
+    askedAt: z.string(),
+    answer: z.string().optional(),
+    answeredAt: z.string().optional(),
+  })
+  .refine((entry) => entry.stepId !== undefined || entry.box === "risks", {
+    message: "A question without a step is about the risks of the whole change.",
+  });
 
 export type ChatEntry = z.infer<typeof ChatEntrySchema>;
 
 /** What the page sends to ask a question. */
-export const QuestionSchema = z.object({
-  stepId: z.string().min(1),
-  box: BoxIdSchema,
-  text: z.string().trim().min(1, "The question is empty.").max(20_000),
-});
+export const QuestionSchema = z.union([
+  z.object({
+    stepId: z.string().min(1),
+    box: BoxIdSchema,
+    text: QuestionTextSchema,
+  }),
+  z.object({
+    box: z.literal("risks"),
+    text: QuestionTextSchema,
+  }),
+]);
+
+export type Question = z.infer<typeof QuestionSchema>;
 
 export const SessionSchema = z.object({
   schemaVersion: z.literal(1),
@@ -61,6 +82,8 @@ export const SessionSchema = z.object({
   /** The step the reviewer had open last. */
   position: PositionSchema.optional(),
   steps: StepReviewsSchema.default({}),
+  /** The reviewer's judgement of the risks of the whole change. */
+  risks: BoxReviewSchema.default(EMPTY_BOX),
   /** The conversation with the agent, oldest first (docs/decisions.md #4, #8). */
   chat: z.array(ChatEntrySchema).default([]),
   /** When the reviewer sent the finished review to the agent; cleared by any later change. */
@@ -70,11 +93,15 @@ export const SessionSchema = z.object({
 export type Session = z.infer<typeof SessionSchema>;
 
 export function emptySession(reviewFingerprint: string): Session {
-  return { schemaVersion: 1, reviewFingerprint, steps: {}, chat: [] };
+  return { schemaVersion: 1, reviewFingerprint, steps: {}, risks: EMPTY_BOX, chat: [] };
 }
 
-/** The questions and answers about one part of a step. */
-export function thread(chat: readonly ChatEntry[], stepId: string, box: BoxId): ChatEntry[] {
+/** The questions and answers about one part of a step, or about the change-wide risks. */
+export function thread(
+  chat: readonly ChatEntry[],
+  stepId: string | undefined,
+  box: BoxId,
+): ChatEntry[] {
   return chat.filter((entry) => entry.stepId === stepId && entry.box === box);
 }
 
@@ -85,8 +112,6 @@ export const BOX_TITLES: Record<BoxId, string> = {
   risks: "Risks",
   tests: "Test coverage",
 };
-
-export const EMPTY_BOX: BoxReview = { checked: false, comment: "" };
 
 export function boxReview(reviews: StepReviews, stepId: string, box: BoxId): BoxReview {
   return reviews[stepId]?.[box] ?? EMPTY_BOX;
@@ -104,6 +129,11 @@ export function withBoxReview(
 /** Commented but not approved: the reviewer has a problem or a question here. */
 export function isOpenPoint(value: BoxReview): boolean {
   return !value.checked && value.comment.trim() !== "";
+}
+
+/** True when this part is approved or commented. */
+export function isHandled(value: BoxReview): boolean {
+  return value.checked || isOpenPoint(value);
 }
 
 /**
@@ -124,7 +154,7 @@ export interface StepStatus {
 export function stepStatus(reviews: StepReviews, stepId: string): StepStatus {
   const values = BOX_IDS.map((box) => boxReview(reviews, stepId, box));
   const openPoints = values.filter(isOpenPoint).length;
-  const handled = values.every((value) => value.checked || isOpenPoint(value));
+  const handled = values.every(isHandled);
   const state = values.every((value) => value.checked)
     ? "reviewed"
     : handled
@@ -145,21 +175,35 @@ export interface Progress {
   inProgress: number;
   openPoints: number;
   total: number;
-  /** Every step is reviewed or has open points: the review can be sent. */
+  /** Every step, and the change-wide risks if there are any, is handled. */
   complete: boolean;
 }
 
-export function progress(review: Review, reviews: StepReviews): Progress {
+/** True when the review has no change-wide risks, or the reviewer has handled them. */
+export function changeRisksHandled(review: Review, risks: BoxReview): boolean {
+  return review.risks.length === 0 || isHandled(risks);
+}
+
+export function progress(review: Review, reviews: StepReviews, changeRisks: BoxReview): Progress {
   const statuses = review.steps.map((step) => stepStatus(reviews, step.id));
   const count = (state: StepState) => statuses.filter((status) => status.state === state).length;
+  const changeOpen = review.risks.length > 0 && isOpenPoint(changeRisks) ? 1 : 0;
   return {
     reviewed: count("reviewed"),
     open: count("open"),
     inProgress: count("in-progress"),
-    openPoints: statuses.reduce((sum, status) => sum + status.openPoints, 0),
+    openPoints: statuses.reduce((sum, status) => sum + status.openPoints, 0) + changeOpen,
     total: statuses.length,
-    complete: count("in-progress") === 0,
+    complete: count("in-progress") === 0 && changeRisksHandled(review, changeRisks),
   };
+}
+
+/** How a question or a judged part is named in texts for the agent. */
+export function partLabel(review: Review, stepId: string | undefined, box: BoxId): string {
+  if (stepId === undefined) return "Whole change · Risks";
+  const index = review.steps.findIndex((step) => step.id === stepId);
+  const title = review.steps[index]?.title ?? stepId;
+  return `Step ${index + 1} · ${title} · ${BOX_TITLES[box]}`;
 }
 
 /**
@@ -168,46 +212,52 @@ export function progress(review: Review, reviews: StepReviews): Progress {
  * questions still open, and what to do next.
  */
 export function reviewSummary(review: Review, session: Session): string {
-  const { steps: reviews, chat } = session;
-  const done = progress(review, reviews);
-  const label = (stepId: string, box: BoxId) => {
-    const index = review.steps.findIndex((step) => step.id === stepId);
-    const title = review.steps[index]?.title ?? stepId;
-    return `Step ${index + 1} · ${title} · ${BOX_TITLES[box]}`;
-  };
+  const { steps: reviews, chat, risks: changeRisks } = session;
+  const done = progress(review, reviews, changeRisks);
   const quote = (text: string) => `"${text.trim().replace(/\s*\n\s*/g, " ")}"`;
+  const acknowledged = (checked: boolean) =>
+    checked ? "acknowledged by the reviewer" : "not acknowledged";
 
   const openPoints: string[] = [];
   const notes: string[] = [];
+  const collect = (label: string, value: BoxReview) => {
+    if (isOpenPoint(value)) openPoints.push(`- ${label}: ${quote(value.comment)}`);
+    else if (value.checked && value.comment.trim()) {
+      notes.push(`- ${label}: ${quote(value.comment)}`);
+    }
+  };
+  if (review.risks.length > 0) collect("Whole change · Risks", changeRisks);
   for (const step of review.steps) {
     for (const box of BOX_IDS) {
-      const value = boxReview(reviews, step.id, box);
-      if (isOpenPoint(value)) openPoints.push(`- ${label(step.id, box)}: ${quote(value.comment)}`);
-      else if (value.checked && value.comment.trim()) {
-        notes.push(`- ${label(step.id, box)}: ${quote(value.comment)}`);
-      }
+      collect(partLabel(review, step.id, box), boxReview(reviews, step.id, box));
     }
   }
-  const notReviewed = review.steps
-    .filter((step) => stepStatus(reviews, step.id).state === "in-progress")
-    .map((step) => `- Step ${review.steps.indexOf(step) + 1} · ${step.title}`);
+  const notReviewed = [
+    ...(review.risks.length > 0 && !isHandled(changeRisks) ? ["- Whole change · Risks"] : []),
+    ...review.steps
+      .filter((step) => stepStatus(reviews, step.id).state === "in-progress")
+      .map((step) => `- Step ${review.steps.indexOf(step) + 1} · ${step.title}`),
+  ];
   // Critical risks the agent raised, and whether the reviewer acknowledged them.
   const critical = [
     ...review.risks
       .filter((risk) => risk.severity === "critical")
-      .map((risk) => `- Whole change: ${quote(risk.text)}`),
+      .map((risk) => `- Whole change: ${quote(risk.text)} (${acknowledged(changeRisks.checked)})`),
     ...review.steps.flatMap((step, index) =>
       step.risks
         .filter((risk) => risk.severity === "critical")
         .map((risk) => {
-          const acknowledged = boxReview(reviews, step.id, "risks").checked;
-          return `- Step ${index + 1} · ${step.title}: ${quote(risk.text)} (${acknowledged ? "acknowledged by the reviewer" : "not acknowledged"})`;
+          const checked = boxReview(reviews, step.id, "risks").checked;
+          return `- Step ${index + 1} · ${step.title}: ${quote(risk.text)} (${acknowledged(checked)})`;
         }),
     ),
   ];
   const unanswered = chat
     .filter((entry) => entry.answer === undefined)
-    .map((entry) => `- ${entry.id} · ${label(entry.stepId, entry.box)}: ${quote(entry.question)}`);
+    .map(
+      (entry) =>
+        `- ${entry.id} · ${partLabel(review, entry.stepId, entry.box)}: ${quote(entry.question)}`,
+    );
 
   const lines = [
     `The reviewer finished the visual review of "${review.title}".`,

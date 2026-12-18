@@ -21,8 +21,14 @@ export function SeverityChip({ severity }: { severity: RiskSeverity }) {
   );
 }
 
+const RANK: Record<RiskSeverity, number> = { critical: 0, required: 1, consider: 2 };
+
 /** Sorts risks most severe first, keeping the order within a severity. */
 export function bySeverity<T extends { severity: RiskSeverity }>(risks: readonly T[]): T[] {
-  const rank: Record<RiskSeverity, number> = { critical: 0, required: 1, consider: 2 };
-  return [...risks].sort((a, b) => rank[a.severity] - rank[b.severity]);
+  return [...risks].sort((a, b) => RANK[a.severity] - RANK[b.severity]);
+}
+
+/** True when `a` is more severe than `b`. */
+export function moreSevere(a: RiskSeverity, b: RiskSeverity): boolean {
+  return RANK[a] < RANK[b];
 }

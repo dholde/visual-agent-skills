@@ -114,6 +114,36 @@ test.describe("served by vr", () => {
     await expect(risks.getByRole("button", { name: /Ask the agent/ })).toContainText("· 1");
   });
 
+  test("asks the agent about the risks of the whole change", async ({ page, request }) => {
+    await page.goto(`/#token=${E2E_TOKEN}`);
+    const changeWide = page.getByRole("region", { name: "Whole change" });
+
+    await changeWide.getByRole("button", { name: "Ask the agent" }).click();
+    const drawer = page.getByRole("complementary", { name: "Risks" });
+    await expect(drawer).toContainText("Whole change");
+    await drawer
+      .getByRole("textbox", { name: "Your question" })
+      .fill("Must existing deployments change?");
+    await drawer.getByRole("button", { name: "Send" }).click();
+    await expect(drawer).toContainText("Waiting for the agent…");
+
+    const auth = { Authorization: `Bearer ${E2E_TOKEN}` };
+    const next = await request.get("/api/agent/next?timeout=5&fresh=1&agent=Test%20agent", {
+      headers: auth,
+    });
+    const question = await next.json();
+    expect(question.text).toContain("Part: Risks of the whole change");
+    expect(question.text).toContain("Must existing deployments change?");
+    await request.post(`/api/agent/answers/${question.id}`, {
+      headers: auth,
+      data: { text: "Yes. DATABASE_URL is required before the server starts." },
+    });
+
+    await expect(drawer).toContainText("Yes. DATABASE_URL is required before the server starts.");
+    await page.keyboard.press("Escape");
+    await expect(changeWide.getByRole("button", { name: /Ask the agent/ })).toContainText("· 1");
+  });
+
   test("finishes the review and hands it to the agent", async ({ page, request }) => {
     const auth = { Authorization: `Bearer ${E2E_TOKEN}` };
     await page.goto(`/#token=${E2E_TOKEN}`);
@@ -133,6 +163,13 @@ test.describe("served by vr", () => {
         });
       }
     }
+    await page.reload();
+    await expect(finish).toBeDisabled();
+
+    await request.post("/api/actions/set-risks", {
+      headers: auth,
+      data: { checked: true, comment: "" },
+    });
     await page.reload();
 
     await expect(page.getByRole("region", { name: "Your review" })).toContainText(

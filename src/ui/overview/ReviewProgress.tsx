@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Review } from "../../shared/review";
 import {
   BOX_IDS,
+  type BoxReview,
   boxReview,
   type ChatEntry,
   openPointsText,
@@ -13,6 +14,7 @@ import {
 interface ReviewProgressProps {
   review: Review;
   reviews: StepReviews;
+  risks: BoxReview;
   chat: readonly ChatEntry[];
   /** When the review was sent to the agent, if it was and nothing changed since. */
   finishedAt: string | undefined;
@@ -33,6 +35,7 @@ const SEGMENT = {
 export function ReviewProgress({
   review,
   reviews,
+  risks,
   chat,
   finishedAt,
   onFinish,
@@ -40,17 +43,18 @@ export function ReviewProgress({
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const done = progress(review, reviews);
+  const done = progress(review, reviews, risks);
 
-  const notes = review.steps.reduce(
-    (sum, step) =>
-      sum +
-      BOX_IDS.filter((box) => {
-        const value = boxReview(reviews, step.id, box);
-        return value.checked && value.comment.trim() !== "";
-      }).length,
-    0,
-  );
+  const notes =
+    review.steps.reduce(
+      (sum, step) =>
+        sum +
+        BOX_IDS.filter((box) => {
+          const value = boxReview(reviews, step.id, box);
+          return value.checked && value.comment.trim() !== "";
+        }).length,
+      0,
+    ) + (review.risks.length > 0 && risks.checked && risks.comment.trim() !== "" ? 1 : 0);
   const unanswered = chat.filter((entry) => entry.answer === undefined).length;
 
   const finish = async () => {
@@ -70,7 +74,9 @@ export function ReviewProgress({
   const blocked = !onFinish
     ? "Finishing needs the review server (vr serve)."
     : !done.complete
-      ? "Review every step first: approve each part or leave a comment."
+      ? review.risks.length > 0
+        ? "Review every step and the risks of the whole change first: approve each part or leave a comment."
+        : "Review every step first: approve each part or leave a comment."
       : undefined;
 
   return (
