@@ -84,7 +84,7 @@ test.describe("overview", () => {
     await expect(overview.getByText("Inferred from the code")).toBeVisible();
   });
 
-  test("lists change-wide risks with the same review options as a step, then step risks", async ({
+  test("lists critical risks first, and change-wide risks with the same review options as a step", async ({
     page,
   }) => {
     await page.goto("/");
@@ -94,6 +94,7 @@ test.describe("overview", () => {
     const stepRisks = section.getByRole("listitem").filter({ hasText: "Open the step" });
 
     await expect(section).toContainText("1 critical · 1 required · 1 to consider");
+    await expect(section.getByRole("listitem").first()).toContainText("CriticalStep 06");
     await expect(changeRisks).toHaveCount(2);
     await expect(changeRisks.nth(0)).toContainText("Required");
     await expect(changeRisks.nth(0)).toContainText("DATABASE_URL");

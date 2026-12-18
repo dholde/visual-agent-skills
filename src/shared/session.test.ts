@@ -62,7 +62,20 @@ describe("progress", () => {
   const steps = Object.fromEntries(review.steps.map((step) => [step.id, all(approved)]));
 
   it("is incomplete while the risks of the whole change are untouched", () => {
-    expect(progress(review, steps)).toMatchObject({ reviewed: 7, complete: false, openPoints: 0 });
+    expect(progress(review, steps, EMPTY_BOX)).toMatchObject({
+      reviewed: 7,
+      complete: false,
+      openPoints: 0,
+    });
+  });
+
+  it("ignores a leftover judgement when the review has no change-wide risks", () => {
+    const leftover = { checked: false, comment: "From an older build of the review." };
+    expect(progress({ ...review, risks: [] }, steps, EMPTY_BOX)).toMatchObject({ complete: true });
+    expect(progress({ ...review, risks: [] }, steps, leftover)).toMatchObject({
+      complete: true,
+      openPoints: 0,
+    });
   });
 
   it("counts a comment on the change-wide risks as an open point", () => {

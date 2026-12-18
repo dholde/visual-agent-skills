@@ -184,11 +184,7 @@ export function changeRisksHandled(review: Review, risks: BoxReview): boolean {
   return review.risks.length === 0 || isHandled(risks);
 }
 
-export function progress(
-  review: Review,
-  reviews: StepReviews,
-  changeRisks: BoxReview = EMPTY_BOX,
-): Progress {
+export function progress(review: Review, reviews: StepReviews, changeRisks: BoxReview): Progress {
   const statuses = review.steps.map((step) => stepStatus(reviews, step.id));
   const count = (state: StepState) => statuses.filter((status) => status.state === state).length;
   const changeOpen = review.risks.length > 0 && isOpenPoint(changeRisks) ? 1 : 0;

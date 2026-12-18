@@ -135,7 +135,8 @@ height (`leading-none`) for a chip or badge is fine.
 - **Risk rows:** no boxes; severity chip, where the risk is and "Open the
   step" on one line, the text below, rows split by hairlines. The risks of
   the whole change sit in a judged part with the same options as a step's
-  risks: Acknowledged, Comment, Ask the agent.
+  risks: Acknowledged, Comment, Ask the agent. That part sits by its most
+  severe risk, so critical step risks stay above it.
 - **Mono labels:** `font-mono text-eyebrow uppercase`, in `ink-muted`, or
   `accent-ember` when they point at a risk.
 

@@ -294,6 +294,20 @@ describe("the review server", () => {
       comment: "Test the NaN case.",
     });
     expect(JSON.parse(reopened.body).finishedAt).toBeUndefined();
+
+    const finishedAgain = await rawRequest(running.port, {
+      method: "POST",
+      path: "/api/actions/finish",
+      headers,
+    });
+    expect(JSON.parse(finishedAgain.body).finishedAt).toEqual(expect.any(String));
+    const risksChanged = await rawRequest(running.port, {
+      method: "POST",
+      path: "/api/actions/set-risks",
+      headers,
+      body: JSON.stringify({ checked: true, comment: "" }),
+    });
+    expect(JSON.parse(risksChanged.body).finishedAt).toBeUndefined();
   });
 });
 
