@@ -27,19 +27,16 @@ resolves it.
    one box, so solving some of them inside an acknowledged list does not
    show which ones went away.
 
-5. **The agent chat on the right should collapse,** so the page beside it
-   can be seen.
-
-6. **One agent chat for the whole tour.** Asking again opens that same chat.
+5. **One agent chat for the whole tour.** Asking again opens that same chat.
    Along the side of the chat, mark which step and part each stretch of
    messages is about.
 
-7. **A box can be enlarged to focus on it.** It moves, animated, to the
+6. **A box can be enlarged to focus on it.** It moves, animated, to the
    center of the screen, with a margin on every side, not full screen. This
    is for boxes on every page: on the overview, the summary; on a tour step,
    the explanation on the left and a code block on the right.
 
-8. **On a later round, the reviewer can send the review to the agent again.**
+7. **On a later round, the reviewer can send the review to the agent again.**
    After the first send, the overview only shows "Review sent to the agent".
    A rebuilt review that is still fully approved does not bring the button
    back. Changing a part does clear that state.
