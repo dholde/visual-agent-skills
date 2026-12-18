@@ -96,6 +96,19 @@ test.describe("served by vr", () => {
 
     await expect(drawer).toContainText("Yes. The old completeTodo checked the owner.");
     await expect(drawer).not.toContainText("Waiting for the agent…");
+
+    const width = async () => (await drawer.boundingBox())?.width ?? -1;
+    await expect.poll(width).toBeGreaterThan(300);
+    await drawer.getByRole("button", { name: "Collapse the chat" }).click();
+    await expect(drawer.getByRole("button", { name: "Expand the chat" })).toBeVisible();
+    await expect(drawer.getByRole("textbox", { name: "Your question" })).toBeHidden();
+    await expect.poll(width).toBeLessThan(60);
+    await expect(page.locator("#step-title")).toBeVisible();
+    await drawer.getByRole("button", { name: "Expand the chat" }).click();
+    await expect(drawer.getByRole("textbox", { name: "Your question" })).toBeVisible();
+    await expect(drawer).toContainText("Yes. The old completeTodo checked the owner.");
+    await expect.poll(width).toBeGreaterThan(300);
+
     await page.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
     await expect(risks.getByRole("button", { name: /Ask the agent/ })).toContainText("· 1");
