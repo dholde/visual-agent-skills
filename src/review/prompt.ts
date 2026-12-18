@@ -12,6 +12,12 @@ function lineRange(anchor: Step["anchors"][number]): string {
   return start === end ? `line ${start}` : `lines ${start}–${end}`;
 }
 
+function riskLines(risks: Review["risks"] | Step["risks"]): string {
+  return risks.length === 0
+    ? "No risks noted."
+    : risks.map((risk) => `- [${risk.severity}] ${risk.text}`).join("\n");
+}
+
 /** The content of one part of a step, as the reviewer sees it. */
 export function partText(step: Step, box: BoxId): string {
   switch (box) {
@@ -26,9 +32,7 @@ export function partText(step: Step, box: BoxId): string {
     case "why":
       return step.why;
     case "risks":
-      return step.risks.length === 0
-        ? "No risks noted."
-        : step.risks.map((risk) => `- [${risk.severity}] ${risk.text}`).join("\n");
+      return riskLines(step.risks);
     case "tests":
       return `Verdict: ${step.testCoverage.verdict}\n${step.testCoverage.text}`;
   }
@@ -39,22 +43,26 @@ export function questionPrompt(
   chat: readonly ChatEntry[],
   entry: ChatEntry,
 ): string {
-  const index = review.steps.findIndex((step) => step.id === entry.stepId);
-  const step = review.steps[index];
   const lines = [`The reviewer asked a question in the visual review of "${review.title}".`, ""];
 
-  if (step) {
-    lines.push(
-      `Step ${index + 1} of ${review.steps.length}: ${step.title}`,
-      `Part: ${BOX_TITLES[entry.box]}`,
-      partText(step, entry.box),
-      "",
-      "Code of this step (line numbers of the new files):",
-      ...step.anchors.map((anchor) => `- ${anchor.file}, ${lineRange(anchor)}: ${anchor.note}`),
-      "",
-    );
+  if (entry.stepId === undefined) {
+    lines.push("Part: Risks of the whole change", riskLines(review.risks), "");
   } else {
-    lines.push(`(The step "${entry.stepId}" is no longer part of the review.)`, "");
+    const index = review.steps.findIndex((step) => step.id === entry.stepId);
+    const step = review.steps[index];
+    if (step) {
+      lines.push(
+        `Step ${index + 1} of ${review.steps.length}: ${step.title}`,
+        `Part: ${BOX_TITLES[entry.box]}`,
+        partText(step, entry.box),
+        "",
+        "Code of this step (line numbers of the new files):",
+        ...step.anchors.map((anchor) => `- ${anchor.file}, ${lineRange(anchor)}: ${anchor.note}`),
+        "",
+      );
+    } else {
+      lines.push(`(The step "${entry.stepId}" is no longer part of the review.)`, "");
+    }
   }
 
   const earlier = thread(chat, entry.stepId, entry.box).filter(

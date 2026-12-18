@@ -135,7 +135,8 @@ runs for this checkout), prints the address and opens the browser. In a
 headless or remote session add `--no-open` and give the user the address.
 
 Tell the user that the review is open and what they can do there: approve each
-part of a step ("Looks good" or, for risks, "Acknowledged"), leave a comment
+part of a step ("Looks good" or, for risks, "Acknowledged"), judge the risks
+of the whole change on the overview the same way, leave a comment
 (a comment without approval is an open point), ask you about any part with
 "Ask the agent", and send the review back to you with "Finish review". Name
 the most important risks in one or two sentences, so they know where to look

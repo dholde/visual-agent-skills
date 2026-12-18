@@ -261,7 +261,9 @@ const demos = {
 
   async risks(page, a) {
     await a.pause(1000);
-    const risk = page.locator('section[aria-labelledby="risks-title"] li').first();
+    const risk = page
+      .locator('section[aria-labelledby="risks-title"] li')
+      .filter({ hasText: "Any logged-in user can complete" });
     await a.hover(risk.getByText("Any logged-in user can complete"), 1800, { dx: 0.3 });
     await a.click(risk.getByRole("button", { name: "Open the step" }));
     await a.settle();

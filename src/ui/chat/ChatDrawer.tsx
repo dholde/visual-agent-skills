@@ -1,12 +1,13 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import type { Step } from "../../shared/review";
 import { BOX_TITLES, type BoxId, type ChatEntry } from "../../shared/session";
 import type { AgentStatus } from "../events";
 
 interface ChatDrawerProps {
-  step: Step;
-  stepNumber: number;
   box: BoxId;
+  /** Where this part sits, e.g. "Step 06 · Serve requests" or "Whole change". */
+  context: string;
+  /** Shown until the first question. */
+  emptyHint: string;
   entries: readonly ChatEntry[];
   agent: AgentStatus;
   onAsk: (text: string) => Promise<void>;
@@ -17,14 +18,14 @@ const ICON_BUTTON =
   "grid size-8 place-items-center rounded-sm text-ink-muted hover:bg-surface-soft hover:text-ink-heading focus-visible:outline-2 focus-visible:outline-primary";
 
 /**
- * The conversation with the agent about one part of a step, in a panel on
+ * The conversation with the agent about one part of the review, in a panel on
  * the right (docs/decisions.md #4). Answers arrive live from the server.
  * The panel can collapse to a rail so the page beside it is visible.
  */
 export function ChatDrawer({
-  step,
-  stepNumber,
   box,
+  context,
+  emptyHint,
   entries,
   agent,
   onAsk,
@@ -119,9 +120,7 @@ export function ChatDrawer({
               <h2 id="chat-title" className="mt-2 text-name text-ink-heading">
                 {BOX_TITLES[box]}
               </h2>
-              <p className="mt-0.5 truncate text-small text-ink-muted">
-                Step {String(stepNumber).padStart(2, "0")} · {step.title}
-              </p>
+              <p className="mt-0.5 truncate text-small text-ink-muted">{context}</p>
             </div>
             <div className="flex shrink-0">
               <button
@@ -156,11 +155,7 @@ export function ChatDrawer({
         </header>
 
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          {entries.length === 0 && (
-            <p className="text-small text-ink-muted">
-              Ask about this part. The agent sees the step, this part and its code.
-            </p>
-          )}
+          {entries.length === 0 && <p className="text-small text-ink-muted">{emptyHint}</p>}
           {entries.map((entry) => (
             <article key={entry.id} aria-label={`Question ${entry.id}`} className="space-y-2">
               <p className="ml-8 rounded-lg bg-surface-chip px-3 py-2 text-small whitespace-pre-wrap text-ink">

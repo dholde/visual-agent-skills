@@ -58,6 +58,7 @@ describe("the review server", () => {
       schemaVersion: 1,
       reviewFingerprint: sampleReview().change.fingerprint,
       steps: {},
+      risks: { checked: false, comment: "" },
       chat: [],
     });
 
@@ -85,6 +86,18 @@ describe("the review server", () => {
       "add-database-config": { tests: { checked: false, comment: "Test the NaN case." } },
     });
     expect(file.position).toEqual({ stepId: "add-database-config" });
+
+    const risks = await rawRequest(running.port, {
+      method: "POST",
+      path: "/api/actions/set-risks",
+      headers,
+      body: JSON.stringify({ checked: false, comment: "Document the empty database." }),
+    });
+    expect(risks.status).toBe(200);
+    expect(JSON.parse(risks.body).risks).toEqual({
+      checked: false,
+      comment: "Document the empty database.",
+    });
   });
 
   it("refuses an unknown part or a malformed body", async () => {
@@ -165,6 +178,35 @@ describe("the review server", () => {
       body: JSON.stringify({ text: "x" }),
     });
     expect(unknown.status).toBe(404);
+  });
+
+  it("passes a question about the risks of the whole change to the agent", async () => {
+    const { root, review } = repoWithReview();
+    running = await startReviewServer({ root, review });
+    const headers = { authorization: `Bearer ${running.token}` };
+
+    const waiting = rawRequest(running.port, {
+      path: "/api/agent/next?timeout=5&fresh=1",
+      headers,
+    });
+    const asked = await rawRequest(running.port, {
+      method: "POST",
+      path: "/api/actions/ask",
+      headers,
+      body: JSON.stringify({ box: "risks", text: "Must existing deployments change?" }),
+    });
+    expect(asked.status).toBe(200);
+    expect(JSON.parse(asked.body).chat.at(-1)).toMatchObject({
+      id: "q-1",
+      box: "risks",
+      question: "Must existing deployments change?",
+    });
+    expect(JSON.parse(asked.body).chat.at(-1).stepId).toBeUndefined();
+
+    const question = JSON.parse((await waiting).body);
+    expect(question).toMatchObject({ kind: "question", id: "q-1" });
+    expect(question.text).toContain("Part: Risks of the whole change");
+    expect(question.text).toContain("Question:\nMust existing deployments change?");
   });
 
   it("hands questions that were never answered to the agent after a restart", async () => {

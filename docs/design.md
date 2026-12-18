@@ -133,7 +133,9 @@ height (`leading-none`) for a chip or badge is fine.
   in a 2×2 grid: Summary | Motivation, then What changed with Affected areas |
   Risks. Each part is a mono label with its content right below.
 - **Risk rows:** no boxes; severity chip, where the risk is and "Open the
-  step" on one line, the text below, rows split by hairlines.
+  step" on one line, the text below, rows split by hairlines. The risks of
+  the whole change sit in a judged part with the same options as a step's
+  risks: Acknowledged, Comment, Ask the agent.
 - **Mono labels:** `font-mono text-eyebrow uppercase`, in `ink-muted`, or
   `accent-ember` when they point at a risk.
 

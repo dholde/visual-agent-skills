@@ -3,12 +3,13 @@ import { z } from "zod";
 import { action, defineSkill } from "../runtime/skill";
 import { type Review, ReviewSchema } from "../shared/review";
 import {
-  BOX_TITLES,
   BoxIdSchema,
   BoxReviewSchema,
+  changeRisksHandled,
   emptySession,
   openPointsText,
   PositionSchema,
+  partLabel,
   progress,
   QuestionSchema,
   reviewSummary,
@@ -110,15 +111,27 @@ export const visualReview = defineSkill<Review, Session>({
         },
       }),
     }),
+    "set-risks": action({
+      schema: BoxReviewSchema,
+      run: (session: Session, risks) => ({
+        state: { ...session, risks, finishedAt: undefined },
+      }),
+    }),
     "set-position": action({
       schema: PositionSchema,
       run: (session: Session, position) => ({ state: { ...session, position } }),
     }),
     ask: action({
       schema: QuestionSchema,
-      run: (session: Session, { stepId, box, text }) => {
+      run: (session: Session, question) => {
         const id = `q-${session.chat.length + 1}`;
-        const entry = { id, stepId, box, question: text, askedAt: new Date().toISOString() };
+        const entry = {
+          id,
+          ...("stepId" in question ? { stepId: question.stepId } : {}),
+          box: question.box,
+          question: question.text,
+          askedAt: new Date().toISOString(),
+        };
         return {
           state: { ...session, chat: [...session.chat, entry] },
           agent: { kind: "question", id, needsAnswer: true },
@@ -176,15 +189,19 @@ export const visualReview = defineSkill<Review, Session>({
       if (!review || !session) {
         return [`There is no review for the branch "${context.branch}" yet (expected ${shown}).`];
       }
-      const done = progress(review, session.steps);
+      const done = progress(review, session.steps, session.risks);
       const author = [review.author.agent, review.author.model].filter(Boolean).join(", ");
+      const unfinished = [
+        done.inProgress > 0 ? `${done.inProgress} not finished` : "",
+        changeRisksHandled(review, session.risks) ? "" : "risks of the whole change not finished",
+      ].filter(Boolean);
       const lines = [
         `Review: ${shown}`,
         `  "${review.title}"`,
         `  ${review.change.branch} → ${review.change.base}, written by ${author} at ${review.createdAt}`,
         `  Current: ${FRESHNESS[await reviewFreshness(context.root, review)]}`,
         `Progress: ${done.reviewed} of ${done.total} steps reviewed, ${openPointsText(done.openPoints)}${
-          done.inProgress > 0 ? `, ${done.inProgress} not finished` : ""
+          unfinished.length > 0 ? `, ${unfinished.join(", ")}` : ""
         }`,
         `  Finished: ${session.finishedAt ? `sent to the agent at ${session.finishedAt}` : "not yet"}`,
       ];
@@ -193,9 +210,8 @@ export const visualReview = defineSkill<Review, Session>({
         `Chat: ${session.chat.length} ${session.chat.length === 1 ? "question" : "questions"}, ${unanswered.length} without an answer`,
       );
       for (const entry of session.chat.slice(-5)) {
-        const step = review.steps.findIndex((s) => s.id === entry.stepId) + 1;
         lines.push(
-          `  ${entry.id} · Step ${step} · ${BOX_TITLES[entry.box]}: "${entry.question}"${
+          `  ${entry.id} · ${partLabel(review, entry.stepId, entry.box)}: "${entry.question}"${
             entry.answer === undefined ? " (no answer yet)" : ""
           }`,
         );

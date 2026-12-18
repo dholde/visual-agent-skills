@@ -1,10 +1,19 @@
 import type { ReactNode } from "react";
 import type { Review, RiskSeverity } from "../../shared/review";
+import type { BoxReview } from "../../shared/session";
+import { ReviewSection } from "../components/ReviewSection";
 import { bySeverity, SeverityChip } from "../components/SeverityChip";
 
 interface RiskListProps {
   review: Review;
   onOpenStep: (stepId: string) => void;
+  /** The reviewer's judgement of the change-wide risks. */
+  risks: BoxReview;
+  onRisks: (value: BoxReview) => void;
+  /** Opens the chat about the change-wide risks; without it (no server) the option is off. */
+  onAsk?: () => void;
+  /** Questions asked about the change-wide risks so far. */
+  questions?: number;
 }
 
 interface Entry {
@@ -17,17 +26,20 @@ interface Entry {
 
 /**
  * Every risk of the review, most severe first: the risks of the whole change
- * and those of the steps, each step risk with a link to its step.
+ * (judged here, like a step's risks) and those of the steps, each step risk
+ * with a link to its step.
  */
-export function RiskList({ review, onOpenStep }: RiskListProps) {
-  const entries: Entry[] = bySeverity([
-    ...review.risks.map((risk) => ({
-      key: `change:${risk.text}`,
-      severity: risk.severity,
-      text: risk.text,
-      source: "Whole change",
-    })),
-    ...review.steps.flatMap((step, index) =>
+export function RiskList({
+  review,
+  onOpenStep,
+  risks,
+  onRisks,
+  onAsk,
+  questions = 0,
+}: RiskListProps) {
+  const changeRisks = bySeverity(review.risks);
+  const stepEntries: Entry[] = bySeverity(
+    review.steps.flatMap((step, index) =>
       step.risks.map((risk) => ({
         key: `${step.id}:${risk.text}`,
         severity: risk.severity,
@@ -36,7 +48,8 @@ export function RiskList({ review, onOpenStep }: RiskListProps) {
         stepId: step.id,
       })),
     ),
-  ]);
+  );
+  const entries = [...changeRisks, ...stepEntries];
 
   if (entries.length === 0) {
     return <p className="pt-0.5 text-body text-ink-muted">The agent noted no risks.</p>;
@@ -57,39 +70,62 @@ export function RiskList({ review, onOpenStep }: RiskListProps) {
   return (
     <div>
       <p className="mb-1 font-mono text-caption text-ink-muted">{counts}</p>
-      <ul className="divide-y divide-hairline">
-        {entries.map((entry) => (
-          <RiskItem
-            key={entry.key}
-            severity={entry.severity}
-            source={entry.source}
-            text={entry.text}
-          >
-            {entry.stepId && (
-              <button
-                type="button"
-                onClick={() => entry.stepId && onOpenStep(entry.stepId)}
-                className="group ml-auto inline-flex shrink-0 items-center gap-1 rounded-sm font-sans text-small font-medium text-accent-ember normal-case tracking-normal hover:text-ink-warm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                Open the step
-                <span
-                  aria-hidden="true"
-                  className="transition-transform duration-150 group-hover:translate-x-0.5"
+      {changeRisks.length > 0 && (
+        <ReviewSection
+          box="risks"
+          title="Whole change"
+          approveLabel="Acknowledged"
+          warm
+          headingLevel={3}
+          value={risks}
+          onChange={onRisks}
+          onAsk={onAsk}
+          questions={questions}
+        >
+          <ul className="divide-y divide-hairline">
+            {changeRisks.map((risk) => (
+              <RiskItem key={risk.text} severity={risk.severity} text={risk.text} />
+            ))}
+          </ul>
+        </ReviewSection>
+      )}
+      {stepEntries.length > 0 && (
+        <ul
+          className={`divide-y divide-hairline ${changeRisks.length > 0 ? "border-t border-hairline" : ""}`}
+        >
+          {stepEntries.map((entry) => (
+            <RiskItem
+              key={entry.key}
+              severity={entry.severity}
+              source={entry.source}
+              text={entry.text}
+            >
+              {entry.stepId && (
+                <button
+                  type="button"
+                  onClick={() => entry.stepId && onOpenStep(entry.stepId)}
+                  className="group ml-auto inline-flex shrink-0 items-center gap-1 rounded-sm font-sans text-small font-medium text-accent-ember normal-case tracking-normal hover:text-ink-warm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
-                  →
-                </span>
-              </button>
-            )}
-          </RiskItem>
-        ))}
-      </ul>
+                  Open the step
+                  <span
+                    aria-hidden="true"
+                    className="transition-transform duration-150 group-hover:translate-x-0.5"
+                  >
+                    →
+                  </span>
+                </button>
+              )}
+            </RiskItem>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
 
 interface RiskItemProps {
   severity: RiskSeverity;
-  source: string;
+  source?: string;
   text: string;
   children?: ReactNode;
 }
@@ -104,7 +140,7 @@ function RiskItem({ severity, source, text, children }: RiskItemProps) {
         }`}
       >
         <SeverityChip severity={severity} />
-        <span className="min-w-0 truncate">{source}</span>
+        {source && <span className="min-w-0 truncate">{source}</span>}
         {children}
       </p>
       <p

@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type BoxId, type BoxReview, isOpenPoint } from "../../shared/session";
-import { Checkmark } from "../components/Checkmark";
+import { Checkmark } from "./Checkmark";
 
 interface ReviewSectionProps {
   box: BoxId;
@@ -11,6 +11,8 @@ interface ReviewSectionProps {
   badge?: ReactNode;
   /** Warm (risk) colors for the title, e.g. when the step has risks. */
   warm?: boolean;
+  /** Heading level; 3 when the part sits inside another titled section. */
+  headingLevel?: 2 | 3;
   value: BoxReview;
   onChange: (value: BoxReview) => void;
   /** Opens the chat about this part; without it (no server) the option is off. */
@@ -27,9 +29,10 @@ const OPTION_IDLE =
   "border-hairline-chip bg-surface-chip text-ink-chip hover:border-hairline-card hover:bg-surface-soft";
 
 /**
- * One part of a step (What, Why, Risks, Test coverage), followed by the same
- * three options for the reviewer: approve, comment, ask the agent. Parts are
- * separated by hairlines, not boxed, so a step stays compact.
+ * One judged part of the review (a step's What, Why, Risks or Test coverage,
+ * or the risks of the whole change), followed by the same three options:
+ * approve, comment, ask the agent. Parts are separated by hairlines, not
+ * boxed, so a step stays compact.
  *
  * Approving is the final action for a part: it collapses to its title with a
  * green checkmark, and the title expands it again.
@@ -40,6 +43,7 @@ export function ReviewSection({
   approveLabel,
   badge,
   warm = false,
+  headingLevel = 2,
   value,
   onChange,
   onAsk,
@@ -48,6 +52,7 @@ export function ReviewSection({
 }: ReviewSectionProps) {
   const headingId = `box-${box}-title`;
   const bodyId = `box-${box}-body`;
+  const Heading = headingLevel === 3 ? "h3" : "h2";
   const [editing, setEditing] = useState(false);
   const [expanded, setExpanded] = useState(false);
   // Animate the checkmark only when the reviewer approves now, not when an
@@ -83,7 +88,7 @@ export function ReviewSection({
   return (
     <section aria-labelledby={headingId} className="py-2.5">
       <div className="flex min-h-5 flex-wrap items-center gap-2">
-        <h2
+        <Heading
           id={headingId}
           className={`font-mono text-eyebrow uppercase ${
             warm ? "text-accent-ember" : "text-ink-muted"
@@ -124,7 +129,7 @@ export function ReviewSection({
               {title}
             </span>
           )}
-        </h2>
+        </Heading>
         {badge}
         {open && (
           <span className="inline-flex h-5 items-center rounded-sm bg-badge-blush px-1.5 font-mono text-caption font-medium text-accent-ember ring-1 ring-accent-peach ring-inset">

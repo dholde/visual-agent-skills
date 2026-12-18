@@ -84,23 +84,51 @@ test.describe("overview", () => {
     await expect(overview.getByText("Inferred from the code")).toBeVisible();
   });
 
-  test("lists all risks most severe first, step risks with a link", async ({ page }) => {
+  test("lists change-wide risks with the same review options as a step, then step risks", async ({
+    page,
+  }) => {
     await page.goto("/");
     const section = page.locator('section[aria-labelledby="risks-title"]');
-    const risks = section.locator("li");
+    const changeWide = section.getByRole("region", { name: "Whole change" });
+    const changeRisks = changeWide.locator("li");
+    const stepRisks = section.getByRole("listitem").filter({ hasText: "Open the step" });
 
     await expect(section).toContainText("1 critical · 1 required · 1 to consider");
-    await expect(risks).toHaveCount(3);
-    await expect(risks.nth(0)).toContainText("CriticalStep 06 · Serve requests from the database");
-    await expect(risks.nth(1)).toContainText("RequiredWhole change");
-    await expect(risks.nth(2)).toContainText("ConsiderWhole change");
-    await expect(risks.nth(1).getByRole("button")).toHaveCount(0);
+    await expect(changeRisks).toHaveCount(2);
+    await expect(changeRisks.nth(0)).toContainText("Required");
+    await expect(changeRisks.nth(0)).toContainText("DATABASE_URL");
+    await expect(changeRisks.nth(1)).toContainText("Consider");
+    await expect(
+      changeWide.getByRole("group", { name: "Review options" }).getByRole("button"),
+    ).toHaveText([/Acknowledged$/, /Comment$/, /Ask the agent$/]);
 
-    await risks.nth(0).getByRole("button", { name: "Open the step" }).click();
+    await expect(stepRisks).toHaveCount(1);
+    await expect(stepRisks.nth(0)).toContainText(
+      "CriticalStep 06 · Serve requests from the database",
+    );
+    await stepRisks.nth(0).getByRole("button", { name: "Open the step" }).click();
     await expect(stepTitle(page)).toHaveText("Serve requests from the database");
     await expect(
       stepDetails(page).getByRole("region", { name: "Risks", exact: true }),
     ).toBeVisible();
+  });
+
+  test("a comment on the change-wide risks without acknowledgement is an open point", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const changeWide = page.getByRole("region", { name: "Whole change" });
+
+    await changeWide.getByRole("button", { name: "Comment" }).click();
+    await changeWide
+      .getByRole("textbox", { name: "Comment on Whole change" })
+      .fill("Say this in the upgrade notes.");
+    await expect(changeWide.getByText("Open", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your review" })).toContainText("1 open point");
+
+    await changeWide.getByRole("button", { name: "Acknowledged" }).click();
+    await expect(changeWide.getByText("Open", { exact: true })).toHaveCount(0);
+    await expect(changeWide.getByText("Has a comment")).toBeAttached();
   });
 });
 
