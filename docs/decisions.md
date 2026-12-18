@@ -105,8 +105,10 @@ The reference is `src/shared/review.ts`: `DraftSchema` for what the agent writes
 
 ## Open, decide later
 
+Ideas and planned features live in `docs/roadmap.md`. The open architecture
+decisions are:
+
 - **Diagram rendering:** a library such as React Flow with auto-layout, or a simple layout of our own.
 - **Reusing and importing an existing review for a PR.**
-- **Dark theme** for the whole UI (the code view is prepared for it).
 - Name of the script command (`vr` is a placeholder).
 - **Risk to test early:** command timeouts and background-task support in desktop agent apps.
